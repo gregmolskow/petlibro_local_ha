@@ -1,4 +1,4 @@
-"""Switch platform for Petlibro integration (supports device switches and dynamic schedules)."""
+"""Switch platform for Petlibro integration."""
 
 from __future__ import annotations
 
@@ -6,13 +6,12 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import PetlibroCoordinator
-from .schedule_helpers import get_plan_display_index
-from .shared_const import _LOGGER, DOMAIN, MAXIMUM_NUMBER_OF_PLANS
+from .shared_const import _LOGGER, DOMAIN
 
 
 async def async_setup_entry(
@@ -20,59 +19,17 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Petlibro switches (pump and dynamic schedule toggles)."""
+    """Set up Petlibro switches."""
     runtime_data = entry.runtime_data
     coordinator: PetlibroCoordinator = runtime_data["coordinator"]
     device = runtime_data["device"]
 
-    # 1. Add pump switch for water fountain devices (PLWF116)
+    # Add pump switch for water fountain devices (PLWF116)
     if device.serial_number.upper().startswith("WF"):
         entities: list[SwitchEntity] = [
             PetlibroPumpSwitch(coordinator, entry, device)
         ]
         async_add_entities(entities, update_before_add=True)
-
-    # 2. Dynamically track and add schedule enable/disable switches (if feeder supports schedules)
-    if hasattr(device, "feeding_schedule"):
-        tracked_plan_ids = set()
-
-        @callback
-        def async_add_dynamic_switches() -> None:
-            """Check for feeding plans and dynamically add switch entities."""
-            nonlocal tracked_plan_ids
-            plans = device.feeding_schedule.get("plans", [])
-            new_switches = []
-
-            for idx, plan in enumerate(plans, start=1):
-                plan_id = plan.get("planId")
-                if plan_id and plan_id not in tracked_plan_ids:
-                    tracked_plan_ids.add(plan_id)
-                    new_switches.append(
-                        PetlibroScheduleEnableSwitch(
-                            coordinator, device, plan_id, idx
-                        )
-                    )
-
-            # Add all of the place holder switches
-            for idx in range(MAXIMUM_NUMBER_OF_PLANS - len(plans)):
-                display_id = len(plans) + idx + 1
-                plan_id = display_id
-                if plan_id not in tracked_plan_ids:
-                    tracked_plan_ids.add(plan_id)
-                    temp = PetlibroScheduleEnableSwitch(
-                        coordinator, device, plan_id, display_id
-                    )
-                    temp.entity_registry_enabled_default = False
-                    new_switches.append(temp)
-
-            if new_switches:
-                async_add_entities(new_switches)
-
-        # Initial population on startup
-        async_add_dynamic_switches()
-
-        # Listen for updates to catch schedule additions/deletions
-        coordinator.async_add_listener(async_add_dynamic_switches)
 
 
 class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
@@ -142,92 +99,4 @@ class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
         """Turn off the pump."""
         _LOGGER.info("Turning off pump")
         await self._device.stop_pump()
-        await self.coordinator.async_request_refresh()
-
-
-class PetlibroScheduleEnableSwitch(CoordinatorEntity, SwitchEntity):
-    """Switch to enable or disable an individual feeding schedule slot."""
-
-    _attr_has_entity_name = True
-
-    def __init__(
-        self,
-        coordinator,
-        device,
-        plan_id: Any,
-        display_id: int | None = None,
-    ) -> None:
-        """Initialize the schedule enable switch."""
-        super().__init__(coordinator)
-        self._device = device
-        self._plan_id = plan_id
-        self._display_id = display_id if display_id is not None else plan_id
-
-        self._attr_unique_id = (
-            f"{device.serial_number}_schedule_{plan_id}_enabled"
-        )
-        self._attr_icon = "mdi:calendar-check"
-
-    @property
-    def name(self) -> str:
-        """Return the display name using the 1-based schedule index."""
-        idx = get_plan_display_index(
-            self._device, self._plan_id, self._display_id
-        )
-        return f"Schedule {idx} Enabled"
-
-    @property
-    def device_info(self) -> dict[str, Any]:
-        """Link to the same physical device."""
-        return {
-            "identifiers": {(DOMAIN, self._device.serial_number)},
-            "name": self._device.name,
-            "manufacturer": self._device.manufacturer,
-            "model": self._device.model,
-        }
-
-    def _get_plan(self) -> dict | None:
-        """Retrieve this specific plan dict by ID or index match."""
-        plans = self._device.feeding_schedule.get("plans", [])
-        for idx, plan in enumerate(plans):
-            p_id = plan.get("planId") or (idx + 1)
-            if p_id == self._plan_id:
-                return plan
-        return None
-
-    @property
-    def available(self) -> bool:
-        return super().available and self._get_plan() is not None
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if active (e.g. repeat days are populated)."""
-        plan = self._get_plan()
-        if plan:
-            return len(plan.get("repeatDay", [])) > 0
-        return False
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        """Enable schedule slot by restoring all days."""
-        await self._set_enabled_state([1, 2, 3, 4, 5, 6, 7])
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        """Disable schedule slot by clearing repeat days."""
-        await self._set_enabled_state([])
-
-    async def _set_enabled_state(self, repeat_days: list[int]) -> None:
-        plans = self._device.feeding_schedule.get("plans", [])
-        found = False
-        for idx, plan in enumerate(plans):
-            p_id = plan.get("planId") or (idx + 1)
-            if p_id == self._plan_id:
-                plan["repeatDay"] = repeat_days
-                plan["planId"] = p_id
-                found = True
-                break
-
-        if not found:
-            return
-
-        await self._device.async_set_feeding_plans(plans)
         await self.coordinator.async_request_refresh()

@@ -41,15 +41,12 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
 
 
-# Platform mapping by device type (Updated to include number and time platforms for feeders)
+# Platform mapping by device type
 FEEDER_PLATFORMS: list[Platform] = [
     Platform.VACUUM,
     Platform.SENSOR,
     Platform.COVER,
     Platform.BUTTON,
-    Platform.SWITCH,
-    Platform.NUMBER,
-    Platform.TIME,
 ]
 
 FOUNTAIN_PLATFORMS: list[Platform] = [

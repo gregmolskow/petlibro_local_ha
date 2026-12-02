@@ -480,30 +480,3 @@ class PLAF301(PetlibroDeviceBase):
         self._schedule.ts = int(time.time() * 1000)
         self._schedule.msgId = f"{self._sn}_{int(time.time())}"
         await self._publish_command(self._schedule)
-
-    async def async_set_feeding_plans(
-        self, plans_data: list[dict[str, Any]]
-    ) -> None:
-        """Rebuild feeding plans from plan dictionaries and push to the device.
-
-        Args:
-            plans_data: List of plan dictionaries containing plan fields.
-        """
-        feeding_plan = FEEDING_PLAN_SERVICE()
-        for plan_data in plans_data:
-            repeat_day = plan_data.get("repeatDay")
-            if repeat_day is None:
-                repeat_day = [1, 2, 3, 4, 5, 6, 7]
-            feeding_plan.add_plan(
-                FoodPlan(
-                    grainNum=plan_data.get(
-                        "grainNum", plan_data.get("portions", 1)
-                    ),
-                    executionTime=str(
-                        plan_data.get("executionTime", plan_data.get("time", ""))
-                    ),
-                    planId=plan_data.get("planId"),
-                    repeatDay=repeat_day,
-                )
-            )
-        await self.update_feeding_plan_service(feeding_plan)
