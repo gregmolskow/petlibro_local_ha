@@ -187,9 +187,11 @@ class PetlibroScheduleEnableSwitch(CoordinatorEntity, SwitchEntity):
         }
 
     def _get_plan(self) -> dict | None:
+        """Retrieve this specific plan dict by ID or index match."""
         plans = self._device.feeding_schedule.get("plans", [])
-        for plan in plans:
-            if plan.get("planId") == self._plan_id:
+        for idx, plan in enumerate(plans):
+            p_id = plan.get("planId") or (idx + 1)
+            if p_id == self._plan_id:
                 return plan
         return None
 
@@ -215,18 +217,17 @@ class PetlibroScheduleEnableSwitch(CoordinatorEntity, SwitchEntity):
 
     async def _set_enabled_state(self, repeat_days: list[int]) -> None:
         plans = self._device.feeding_schedule.get("plans", [])
-        for plan in plans:
-            if plan.get("planId") == self._plan_id:
+        found = False
+        for idx, plan in enumerate(plans):
+            p_id = plan.get("planId") or (idx + 1)
+            if p_id == self._plan_id:
                 plan["repeatDay"] = repeat_days
+                plan["planId"] = p_id
+                found = True
                 break
 
-        self._device._schedule.plans = []
-        for plan_data in plans:
-            self._device.add_feeding_plan(
-                id=plan_data.get("planId"),
-                time=plan_data.get("executionTime"),
-                amount=plan_data.get("grainNum"),
-                repeat_day=plan_data.get("repeatDay"),
-            )
-        await self._device.update_feeding_plan_service(self._device._schedule)
+        if not found:
+            return
+
+        await self._device.async_set_feeding_plans(plans)
         await self.coordinator.async_request_refresh()

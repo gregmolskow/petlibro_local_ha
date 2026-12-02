@@ -160,15 +160,5 @@ class PetlibroSchedulePortionsEntity(CoordinatorEntity, NumberEntity):
         if not found:
             return
 
-        # Rebuild and push to physical feeder
-        self._device._schedule.plans = []
-        for plan_data in plans:
-            self._device.add_feeding_plan(
-                id=plan_data.get("planId"),
-                time=plan_data.get("executionTime", plan_data.get("time")),
-                amount=plan_data.get("grainNum", plan_data.get("portions")),
-                repeat_day=plan_data.get("repeatDay", [1, 2, 3, 4, 5, 6, 7]),
-            )
-
-        await self._device.update_feeding_plan_service(self._device._schedule)
+        await self._device.async_set_feeding_plans(plans)
         await self.coordinator.async_request_refresh()
