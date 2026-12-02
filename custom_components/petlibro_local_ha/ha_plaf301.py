@@ -56,6 +56,7 @@ class PLAF301(PetlibroDeviceBase):
         # Feeder-specific state tracking
         self._current_state: ATTR_PUSH_EVENT = ATTR_PUSH_EVENT()
         self._schedule: FEEDING_PLAN_SERVICE = FEEDING_PLAN_SERVICE()
+        self._schedule_response_received: bool = False
         self._is_dispensing = False
 
         # Door transition tracking
@@ -320,6 +321,8 @@ class PLAF301(PetlibroDeviceBase):
                 _LOGGER.warning(
                     "Feeding plan response error code: %s", code
                 )
+            if cmd == "DEVICE_FEEDING_PLAN_SERVICE":
+                self._schedule_response_received = True
             return True
 
         if cmd in ("MANUAL_FEEDING_SERVICE", "SWITCH_DOOR_SERVICE"):
@@ -421,38 +424,56 @@ class PLAF301(PetlibroDeviceBase):
         )
         self._schedule.add_plan(tmp)
 
-    async def request_feeding_schedule(self) -> None:
-        """Request the current feeding schedule from the device."""
+    @staticmethod
+    def _normalize_plans(plans: list[FoodPlan]) -> list[tuple[str, int, tuple[int, ...]]]:
+        """Normalize a list of FoodPlan objects for comparison."""
+        return sorted(
+            (
+                str(p.executionTime),
+                int(p.grainNum),
+                tuple(sorted(p.repeatDay or [])),
+            )
+            for p in plans
+        )
+
+    async def request_feeding_schedule(self) -> bool:
+        """Request the current feeding schedule from the device.
+
+        Returns:
+            True if a response was received from the device, False on timeout.
+        """
         _LOGGER.debug("Requesting feeding plan update")
-        tmp = self._schedule.ts
+        self._schedule_response_received = False
         await self._publish_command(DEVICE_FEEDING_PLAN_SERVICE())
 
         max_attempts = 30  # 30 * 0.3 = 9 seconds
         attempts = 0
 
-        while self._schedule.ts == tmp and attempts < max_attempts:
+        while not self._schedule_response_received and attempts < max_attempts:
             await asyncio.sleep(0.3)
             attempts += 1
 
             # Retry command every 3 seconds
-            if attempts % 10 == 0:
+            if attempts % 10 == 0 and not self._schedule_response_received:
                 _LOGGER.debug(
                     "Retrying feeding schedule request (attempt %d)",
                     attempts // 10,
                 )
                 await self._publish_command(DEVICE_FEEDING_PLAN_SERVICE())
 
-        if attempts >= max_attempts:
+        if not self._schedule_response_received:
             _LOGGER.warning("Timeout waiting for feeding schedule update")
-        else:
-            _LOGGER.debug(
-                "Feeding schedule updated after %d attempts", attempts
-            )
+            return False
+
+        _LOGGER.debug(
+            "Feeding schedule updated after %d attempts", attempts
+        )
+        return True
 
     async def update_feeding_plan_service(
         self, feeding_plan: FEEDING_PLAN_SERVICE
     ) -> None:
-        """Update and publish the feeding plan on the device.
+        """Update and publish the feeding plan on the device, then verify it.
 
         Args:
             feeding_plan: Feeding plan to set
@@ -477,6 +498,31 @@ class PLAF301(PetlibroDeviceBase):
             _LOGGER.debug(f"    adding plan: {plan.to_dict()}")
             self._schedule.plans.append(plan)
 
+        expected = self._normalize_plans(self._schedule.plans)
         self._schedule.ts = int(time.time() * 1000)
         self._schedule.msgId = f"{self._sn}_{int(time.time())}"
         await self._publish_command(self._schedule)
+
+        # Read back what is saved in the feeder to verify the update succeeded
+        await asyncio.sleep(0.5)
+        if not await self.request_feeding_schedule():
+            _LOGGER.warning(
+                "Could not verify feeding plan update on %s: feeder did not respond",
+                self._sn,
+            )
+            return
+
+        actual = self._normalize_plans(self._schedule.plans)
+        if actual != expected:
+            _LOGGER.warning(
+                "Feeding plan mismatch after update on %s: expected=%s, actual=%s",
+                self._sn,
+                expected,
+                actual,
+            )
+        else:
+            _LOGGER.info(
+                "Verified feeding schedule on %s (%d plan(s) saved)",
+                self._sn,
+                len(actual),
+            )
