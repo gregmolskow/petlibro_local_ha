@@ -59,13 +59,15 @@ async def async_setup_entry(
             PLAF301StatusSensor(coordinator, entry),
             PLAF301NextMealSensor(coordinator, entry),
             PLAF301RSSISensor(coordinator, entry),
+            BatterySensor(coordinator, entry),
+            PowerSourceSensor(coordinator, entry),
         ])
     if device_type == "fountain":
         entities.extend([
             PLWF116StatusSensor(coordinator, entry),
             PLWF116WaterLevelSensor(coordinator, entry),
-            PLWF116BatterySensor(coordinator, entry),
-            PLWF116PowerSourceSensor(coordinator, entry),
+            BatterySensor(coordinator, entry),
+            PowerSourceSensor(coordinator, entry),
             PLWF116FilterReplacementSensor(coordinator, entry),
         ])
 
@@ -639,8 +641,7 @@ class PLWF116WaterLevelSensor(CoordinatorEntity, SensorEntity):
         }
 
 
-
-class PLWF116BatterySensor(CoordinatorEntity, SensorEntity):
+class BatterySensor(CoordinatorEntity, SensorEntity):
     """Sensor showing the water fountain battery percentage."""
 
     _attr_has_entity_name = True
@@ -655,10 +656,8 @@ class PLWF116BatterySensor(CoordinatorEntity, SensorEntity):
     ) -> None:
         """Initialize the battery sensor."""
         super().__init__(coordinator)
-        self._attr_unique_id = (
-            f"{entry.data['petlibro_serial_number']}_battery"
-        )
-        self._attr_name = f"{entry.data['petlibro_device_name']} Battery"
+        self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_battery"
+        self._attr_name = "Battery Percentage"
         self._feeder = coordinator.feeder
 
     @property
@@ -700,7 +699,7 @@ class PLWF116BatterySensor(CoordinatorEntity, SensorEntity):
         }
 
 
-class PLWF116PowerSourceSensor(CoordinatorEntity, SensorEntity):
+class PowerSourceSensor(CoordinatorEntity, SensorEntity):
     """Sensor showing whether the water fountain is powered by battery or wall."""
 
     _attr_has_entity_name = True
@@ -715,7 +714,7 @@ class PLWF116PowerSourceSensor(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = (
             f"{entry.data['petlibro_serial_number']}_power_source"
         )
-        self._attr_name = f"{entry.data['petlibro_device_name']} Power Source"
+        self._attr_name = "Power Source"
         self._feeder = coordinator.feeder
 
     @property
@@ -733,7 +732,9 @@ class PLWF116PowerSourceSensor(CoordinatorEntity, SensorEntity):
     def icon(self) -> str:
         """Return icon based on power source."""
         return (
-            "mdi:battery" if self.native_value == "battery" else "mdi:power-plug"
+            "mdi:battery"
+            if self.native_value == "battery"
+            else "mdi:power-plug"
         )
 
     @property
