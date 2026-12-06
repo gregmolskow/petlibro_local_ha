@@ -65,6 +65,7 @@ async def async_setup_entry(
             PLWF116StatusSensor(coordinator, entry),
             PLWF116WaterLevelSensor(coordinator, entry),
             PLWF116BatterySensor(coordinator, entry),
+            PLWF116PowerSourceSensor(coordinator, entry),
         ])
 
     async_add_entities(entities, update_before_add=True)
@@ -675,6 +676,74 @@ class PLWF116BatterySensor(CoordinatorEntity, SensorEntity):
         return {
             "battery_state": self.coordinator.data.get("battery_state", ""),
             "on_battery": self.coordinator.data.get("is_on_battery", False),
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device information for device registry."""
+        return {
+            "identifiers": {(DOMAIN, self._feeder.serial_number)},
+            "name": self._feeder.name,
+            "manufacturer": self._feeder.manufacturer,
+            "model": self._feeder.model,
+            "sw_version": (
+                self._feeder._startup_info.softwareVersion
+                if self._feeder._startup_info.softwareVersion
+                else None
+            ),
+        }
+
+
+class PLWF116PowerSourceSensor(CoordinatorEntity, SensorEntity):
+    """Sensor showing whether the water fountain is powered by battery or wall."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the power source sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_power_source"
+        )
+        self._attr_name = f"{entry.data['petlibro_device_name']} Power Source"
+        self._feeder = coordinator.feeder
+
+    @property
+    def native_value(self) -> str | None:
+        """Return 'battery' or 'wall'."""
+        if not self.coordinator.data:
+            return None
+        return (
+            "battery"
+            if self.coordinator.data.get("is_on_battery", False)
+            else "wall"
+        )
+
+    @property
+    def icon(self) -> str:
+        """Return icon based on power source."""
+        return (
+            "mdi:battery" if self.native_value == "battery" else "mdi:power-plug"
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return additional power attributes."""
+        if not self.coordinator.data:
+            return {}
+
+        return {
+            "battery_state": self.coordinator.data.get("battery_state", ""),
+            "battery_level": self.coordinator.data.get("battery_level"),
         }
 
     @property
