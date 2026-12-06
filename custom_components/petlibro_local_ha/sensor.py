@@ -66,6 +66,7 @@ async def async_setup_entry(
             PLWF116WaterLevelSensor(coordinator, entry),
             PLWF116BatterySensor(coordinator, entry),
             PLWF116PowerSourceSensor(coordinator, entry),
+            PLWF116FilterReplacementSensor(coordinator, entry),
         ])
 
     async_add_entities(entities, update_before_add=True)
@@ -744,6 +745,79 @@ class PLWF116PowerSourceSensor(CoordinatorEntity, SensorEntity):
         return {
             "battery_state": self.coordinator.data.get("battery_state", ""),
             "battery_level": self.coordinator.data.get("battery_level"),
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device information for device registry."""
+        return {
+            "identifiers": {(DOMAIN, self._feeder.serial_number)},
+            "name": self._feeder.name,
+            "manufacturer": self._feeder.manufacturer,
+            "model": self._feeder.model,
+            "sw_version": (
+                self._feeder._startup_info.softwareVersion
+                if self._feeder._startup_info.softwareVersion
+                else None
+            ),
+        }
+
+
+class PLWF116FilterReplacementSensor(CoordinatorEntity, SensorEntity):
+    """Read-only sensor showing when the next filter replacement is due."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the filter replacement sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_next_filter_replacement"
+        )
+        self._attr_name = (
+            f"{entry.data['petlibro_device_name']} Next Filter Replacement"
+        )
+        self._feeder = coordinator.feeder
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the UTC datetime when the next filter replacement is due."""
+        if not self.coordinator.data:
+            return None
+        ts = self.coordinator.data.get("filter_next_replacement_timestamp")
+        if ts is None or ts <= 0:
+            return None
+        seconds = ts / 1000 if ts > 1_000_000_000_000 else ts
+        return datetime.fromtimestamp(seconds, tz=UTC)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return additional filter status attributes."""
+        if not self.coordinator.data:
+            return {}
+
+        next_dt = self.native_value
+        days_remaining = (
+            max(0, round((next_dt - datetime.now(UTC)).total_seconds() / 86400))
+            if next_dt is not None
+            else None
+        )
+        return {
+            "needs_filter_replacement": self.coordinator.data.get(
+                "needs_filter_replacement", False
+            ),
+            "days_remaining": days_remaining,
         }
 
     @property
