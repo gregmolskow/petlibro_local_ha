@@ -10,6 +10,7 @@ from homeassistant.core import callback
 
 from .ha_petlibro_base import PetlibroDeviceBase
 from .plwf116_const import (
+    DEFAULT_FILTER_DAYS,
     ERROR_FILTER_REPLACE,
     ERROR_LOW_WATER,
     ERROR_NONE,
@@ -17,6 +18,7 @@ from .plwf116_const import (
     POWER_TYPE_BATTERY,
     PUMP_OFF,
     PUMP_ON,
+    SECONDS_PER_DAY,
     WATER_TYPE_CONTINUOUS,
     WATER_TYPE_SMART,
 )
@@ -322,4 +324,24 @@ class PLWF116(PetlibroDeviceBase):
         )
         self._attr_state.useWaterType = water_type
         await self._send_attr_set(useWaterType=water_type)
+        await self._notify_state_change()
+
+    async def reset_filter(self, days: int = DEFAULT_FILTER_DAYS) -> None:
+        """Reset the filter replacement timer and clear the filter alert.
+
+        Args:
+            days: Number of days until the next filter replacement.
+        """
+        next_ts = int((time.time() + days * SECONDS_PER_DAY) * 1000)
+        _LOGGER.info(
+            "Resetting filter status on %s (next replacement in %d days)",
+            self._sn,
+            days,
+        )
+        self._attr_state.filterNextReplacementTimestamp = next_ts
+        self._attr_state.filterLedSwitch = 0
+        await self._send_attr_set(
+            filterNextReplacementTimestamp=next_ts,
+            filterLedSwitch=0,
+        )
         await self._notify_state_change()

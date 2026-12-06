@@ -18,18 +18,50 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Petlibro button from a config entry."""
-    coordinator: PetlibroCoordinator = entry.runtime_data["coordinator"]
+    runtime_data = entry.runtime_data
+    coordinator: PetlibroCoordinator = runtime_data["coordinator"]
+    device_type: str = runtime_data.get("device_type", "feeder")
 
-    async_add_entities(
-        [PetlibroDispenseButton(coordinator, entry, portions=1)],
-        update_before_add=True,
-    )
+    entities: list[ButtonEntity] = []
+    if device_type == "feeder":
+        entities.append(PetlibroDispenseButton(coordinator, entry, portions=1))
+    elif device_type == "fountain":
+        entities.append(PetlibroResetFilterButton(coordinator, entry))
+
+    if entities:
+        async_add_entities(entities, update_before_add=True)
 
 
-class PetlibroDispenseButton(CoordinatorEntity, ButtonEntity):
-    """Button to dispense food from the Petlibro feeder."""
+class _PetlibroButtonBase(CoordinatorEntity, ButtonEntity):
+    """Shared base class for Petlibro button entities."""
 
     _attr_has_entity_name = True
+
+    def __init__(self, coordinator: PetlibroCoordinator) -> None:
+        """Initialize the button entity."""
+        super().__init__(coordinator)
+        self._device = coordinator.device
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device information."""
+        return {
+            "identifiers": {(DOMAIN, self._device.serial_number)},
+            "name": self._device.name,
+            "manufacturer": self._device.manufacturer,
+            "model": self._device.model,
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return True if entity is available."""
+        if not self.coordinator.data:
+            return False
+        return self.coordinator.data.get("is_online", False)
+
+
+class PetlibroDispenseButton(_PetlibroButtonBase):
+    """Button to dispense food from the Petlibro feeder."""
 
     def __init__(
         self,
@@ -37,7 +69,7 @@ class PetlibroDispenseButton(CoordinatorEntity, ButtonEntity):
         entry: ConfigEntry,
         portions: int = 1,
     ) -> None:
-        """Initialize the button entity."""
+        """Initialize the dispense button entity."""
         super().__init__(coordinator)
         self._portions = portions
         self._feeder = coordinator.device
@@ -54,27 +86,34 @@ class PetlibroDispenseButton(CoordinatorEntity, ButtonEntity):
             self._attr_name = f"Dispense {portions} Portions"
             self._attr_icon = "mdi:bowl-outline"
 
-    @property
-    def device_info(self) -> dict[str, Any]:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self._feeder.serial_number)},
-            "name": self._feeder.name,
-            "manufacturer": self._feeder.manufacturer,
-            "model": self._feeder.model,
-        }
-
-    @property
-    def available(self) -> bool:
-        """Return True if entity is available."""
-        if not self.coordinator.data:
-            return False
-        return self.coordinator.data.get("is_online", False)
-
     async def async_press(self) -> None:
         """Handle the button press."""
         _LOGGER.info(
             "Dispensing %s portion(s) via button press", self._portions
         )
         await self._feeder.dispense_food(self._portions)
+        await self.coordinator.async_request_refresh()
+
+
+class PetlibroResetFilterButton(_PetlibroButtonBase):
+    """Button to reset the water fountain filter status."""
+
+    _attr_name = "Reset Filter"
+    _attr_icon = "mdi:filter-check"
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the reset filter button entity."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_reset_filter"
+        )
+
+    async def async_press(self) -> None:
+        """Handle the button press to reset filter status."""
+        _LOGGER.info("Resetting filter status via button press")
+        await self._device.reset_filter()
         await self.coordinator.async_request_refresh()

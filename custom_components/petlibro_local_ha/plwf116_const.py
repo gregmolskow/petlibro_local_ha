@@ -22,3 +22,7 @@ LOW_WATER_THRESHOLD_PERCENT = 20
 
 # Power type values
 POWER_TYPE_BATTERY = 2
+
+# Filter replacement defaults
+DEFAULT_FILTER_DAYS = 30
+SECONDS_PER_DAY = 86_400
