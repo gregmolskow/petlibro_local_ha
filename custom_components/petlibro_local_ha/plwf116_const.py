@@ -19,3 +19,6 @@ WATER_TYPE_CONTINUOUS = 2
 
 # Low water threshold percentage
 LOW_WATER_THRESHOLD_PERCENT = 20
+
+# Power type values
+POWER_TYPE_BATTERY = 2

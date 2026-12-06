@@ -9,6 +9,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -63,6 +64,7 @@ async def async_setup_entry(
         entities.extend([
             PLWF116StatusSensor(coordinator, entry),
             PLWF116WaterLevelSensor(coordinator, entry),
+            PLWF116BatterySensor(coordinator, entry),
         ])
 
     async_add_entities(entities, update_before_add=True)
@@ -625,6 +627,67 @@ class PLWF116WaterLevelSensor(CoordinatorEntity, SensorEntity):
         return {
             "identifiers": {(DOMAIN, self._feeder.serial_number)},
             "name": self._attr_name,
+            "manufacturer": self._feeder.manufacturer,
+            "model": self._feeder.model,
+            "sw_version": (
+                self._feeder._startup_info.softwareVersion
+                if self._feeder._startup_info.softwareVersion
+                else None
+            ),
+        }
+
+
+
+class PLWF116BatterySensor(CoordinatorEntity, SensorEntity):
+    """Sensor showing the water fountain battery percentage."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the battery sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_battery"
+        )
+        self._attr_name = f"{entry.data['petlibro_device_name']} Battery"
+        self._feeder = coordinator.feeder
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the battery level percentage."""
+        if not self.coordinator.data:
+            return None
+        return self.coordinator.data.get("battery_level")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return additional battery attributes."""
+        if not self.coordinator.data:
+            return {}
+
+        return {
+            "battery_state": self.coordinator.data.get("battery_state", ""),
+            "on_battery": self.coordinator.data.get("is_on_battery", False),
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device information for device registry."""
+        return {
+            "identifiers": {(DOMAIN, self._feeder.serial_number)},
+            "name": self._feeder.name,
             "manufacturer": self._feeder.manufacturer,
             "model": self._feeder.model,
             "sw_version": (

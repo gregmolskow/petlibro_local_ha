@@ -51,6 +51,7 @@ FEEDER_PLATFORMS: list[Platform] = [
 
 FOUNTAIN_PLATFORMS: list[Platform] = [
     Platform.SENSOR,
+    Platform.BINARY_SENSOR,
     Platform.SWITCH,
 ]
 

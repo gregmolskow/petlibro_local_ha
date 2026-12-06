@@ -14,6 +14,7 @@ from .plwf116_const import (
     ERROR_LOW_WATER,
     ERROR_NONE,
     LOW_WATER_THRESHOLD_PERCENT,
+    POWER_TYPE_BATTERY,
     PUMP_OFF,
     PUMP_ON,
     WATER_TYPE_CONTINUOUS,
@@ -132,6 +133,14 @@ class PLWF116(PetlibroDeviceBase):
         return self._attr_state.batteryState
 
     @property
+    def is_on_battery(self) -> bool:
+        """Check if the fountain is currently running on battery power."""
+        bstate = (self._attr_state.batteryState or "").upper()
+        if bstate:
+            return bstate not in ("CHARGING", "CHARGED")
+        return self._attr_state.powerType == POWER_TYPE_BATTERY
+
+    @property
     def current_state(self) -> str:
         """Get the current state of the device."""
         if self.is_low_water:
@@ -175,6 +184,7 @@ class PLWF116(PetlibroDeviceBase):
             "is_motion_activated": self.is_motion_activated,
             "battery_level": self.battery_level,
             "battery_state": self.battery_state,
+            "is_on_battery": self.is_on_battery,
             "error_code": self.error_code,
             "rssi": self._heartbeat.rssi,
             "is_online": self.is_online,
