@@ -200,10 +200,12 @@ class PLWF116(PetlibroDeviceBase):
             if cmd == "ATTR_PUSH_EVENT":
                 self._attr_state.from_mqtt_payload(payload)
                 _LOGGER.debug(
-                    "Updated fountain attributes: light=%s, lowWater=%s, battery=%s%%",
+                    "Updated fountain attributes: light=%s, lowWater=%s, battery=%s%%, waterStopSwitch=%s, useWaterType=%s",
                     self._attr_state.lightSwitch,
                     self._attr_state.lowWater,
                     self._attr_state.electricQuantity,
+                    self._attr_state.waterStopSwitch,
+                    self._attr_state.useWaterType,
                 )
 
             elif cmd == "WATER_CAP_EVENT":
