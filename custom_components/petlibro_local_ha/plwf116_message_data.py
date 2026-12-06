@@ -62,21 +62,13 @@ class ATTR_PUSH_EVENT(PetlibroMessage):
 
 @dataclass
 class ATTR_SET_SERVICE(PetlibroMessage):
-    """Service to set device attributes."""
+    """Service to set water fountain attributes."""
 
-    enableLight: bool = True
-    lightSwitch: bool = True
+    waterStopSwitch: int | None = None
+    useWaterType: int | None = None
+    useWaterDuration: int | None = None
+    useWaterInterval: int | None = None
+    enableLight: bool | None = None
+    lightSwitch: bool | None = None
     filterNextReplacementTimestamp: int | None = None
-
-    def __init__(
-        self,
-        enableLight: bool | None = None,
-    ) -> None:
-        """Initialize with cover state.
-
-        Args:
-            coverOpen: True to open, False to close, None for default
-        """
-        super().__init__()
-        if coverOpen is not None:
-            self.coverOpenMode = "KEEP_OPEN" if coverOpen else "KEEP_CLOSED"
+    filterLedSwitch: int | None = None

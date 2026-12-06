@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
@@ -12,9 +13,15 @@ from .plwf116_const import (
     ERROR_FILTER_REPLACE,
     ERROR_LOW_WATER,
     ERROR_NONE,
+    LOW_WATER_THRESHOLD_PERCENT,
+    PUMP_OFF,
+    PUMP_ON,
+    WATER_TYPE_CONTINUOUS,
+    WATER_TYPE_SMART,
 )
 from .plwf116_message_data import (
     ATTR_PUSH_EVENT,
+    ATTR_SET_SERVICE,
     WATER_CAP_EVENT,
 )
 from .shared_const import (
@@ -74,8 +81,25 @@ class PLWF116(PetlibroDeviceBase):
     @property
     def is_low_water(self) -> bool:
         """Check if water level is low."""
-        # You can adjust this threshold based on your needs
-        return self.water_weight_percent < 20 or self._attr_state.lowWater == 1  # noqa: PLR2004
+        return (
+            self.water_weight_percent < LOW_WATER_THRESHOLD_PERCENT
+            or self._attr_state.lowWater == 1
+        )
+
+    @property
+    def is_pump_running(self) -> bool:
+        """Check if the water pump is running (waterStopSwitch=0 means ON)."""
+        return self._attr_state.waterStopSwitch == PUMP_ON
+
+    @property
+    def use_water_type(self) -> int | None:
+        """Get current water flow mode (0=Continuous, 1=Intermittent, 2=Smart)."""
+        return self._attr_state.useWaterType
+
+    @property
+    def is_motion_activated(self) -> bool:
+        """Check if the fountain is in Smart (motion-activated) mode."""
+        return self._attr_state.useWaterType == WATER_TYPE_SMART
 
     @property
     def filter_next_replacement_timestamp(self) -> int | None:
@@ -146,6 +170,9 @@ class PLWF116(PetlibroDeviceBase):
             "filter_next_replacement_timestamp": self.filter_next_replacement_timestamp,
             "is_light_enabled": self.is_light_enabled,
             "is_light_on": self.is_light_on,
+            "is_pump_running": self.is_pump_running,
+            "use_water_type": self.use_water_type,
+            "is_motion_activated": self.is_motion_activated,
             "battery_level": self.battery_level,
             "battery_state": self.battery_state,
             "error_code": self.error_code,
@@ -208,7 +235,7 @@ class PLWF116(PetlibroDeviceBase):
         except Exception as err:
             _LOGGER.exception("Error handling fountain event message: %s", err)
 
-    def _handle_device_specific_control_response(  # noqa: PLR6301
+    def _handle_device_specific_control_response(
         self, cmd: str, payload: dict
     ) -> bool:
         """Handle water fountain-specific control responses.
@@ -220,14 +247,23 @@ class PLWF116(PetlibroDeviceBase):
         Returns:
             bool: True if response was handled
         """
-        # Currently no control commands implemented for fountain
-        # Add handlers here when you implement pump control, light control, etc.
+        if cmd in ("ATTR_SET_SERVICE", "ATTR_GET_SERVICE"):
+            code = payload.get("code", 0)
+            if code == 0:
+                self._attr_state.from_mqtt_payload(payload)
+                _LOGGER.debug("Fountain %s ack: %s", cmd, payload)
+                if self._state_change_callback:
+                    self.hass.async_create_task(self._state_change_callback())
+            else:
+                _LOGGER.warning("Fountain %s error code: %s", cmd, code)
+            return True
+
         _LOGGER.debug("Fountain control response: %s - %s", cmd, payload)
         return False
 
     # ==================== Lifecycle ====================
 
-    async def _device_specific_start(self) -> None:  # noqa: PLR6301
+    async def _device_specific_start(self) -> None:
         """Perform water fountain-specific initialization."""
         _LOGGER.debug("Water fountain initialization complete")
         # Device will send ATTR_PUSH_EVENT and WATER_CAP_EVENT automatically
@@ -237,10 +273,41 @@ class PLWF116(PetlibroDeviceBase):
         # No specific cleanup needed for water fountain
 
     # ==================== Water Fountain Commands ====================
-    # Add control methods here when you determine the MQTT commands
-    # For example:
-    #
-    # async def toggle_light(self) -> None:
-    #     """Toggle the fountain light."""
-    #     # Implement when you know the MQTT command structure
-    #     pass
+
+    async def _send_attr_set(self, **kwargs: Any) -> None:
+        """Publish an ATTR_SET_SERVICE command to the water fountain."""
+        msg = ATTR_SET_SERVICE(**kwargs)
+        msg.ts = int(time.time() * 1000)
+        msg.msgId = f"{self._sn}_{int(time.time())}"
+        await self._publish_command(msg)
+
+    async def start_pump(self) -> None:
+        """Turn on the water fountain pump."""
+        _LOGGER.info("Starting water fountain pump on %s", self._sn)
+        self._attr_state.waterStopSwitch = PUMP_ON
+        await self._send_attr_set(waterStopSwitch=PUMP_ON)
+        await self._notify_state_change()
+
+    async def stop_pump(self) -> None:
+        """Turn off the water fountain pump."""
+        _LOGGER.info("Stopping water fountain pump on %s", self._sn)
+        self._attr_state.waterStopSwitch = PUMP_OFF
+        await self._send_attr_set(waterStopSwitch=PUMP_OFF)
+        await self._notify_state_change()
+
+    async def set_motion_activated(self, enabled: bool) -> None:
+        """Enable or disable motion-activated (Smart) pump mode.
+
+        Args:
+            enabled: True for Smart (motion-activated), False for Continuous flow.
+        """
+        water_type = WATER_TYPE_SMART if enabled else WATER_TYPE_CONTINUOUS
+        _LOGGER.info(
+            "Setting water fountain %s mode to %s (useWaterType=%d)",
+            self._sn,
+            "Smart (motion-activated)" if enabled else "Continuous",
+            water_type,
+        )
+        self._attr_state.useWaterType = water_type
+        await self._send_attr_set(useWaterType=water_type)
+        await self._notify_state_change()

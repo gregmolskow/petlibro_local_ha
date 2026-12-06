@@ -226,7 +226,15 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
     @property
     def device_type(self) -> str:
         """Return the device type."""
-        return self.config_entry.data.get("petlibro_device_type", "feeder")
+        runtime_data = getattr(self.config_entry, "runtime_data", None)
+        if runtime_data and "device_type" in runtime_data:
+            return runtime_data["device_type"]
+        configured = self.config_entry.data.get("petlibro_device_type")
+        if configured and configured != "auto":
+            return configured
+        return detect_device_type(
+            self.config_entry.data.get("petlibro_serial_number", "")
+        )
 
     def _load_feeding_schedules(self) -> None:
         """Load existing feeding schedules from the device (falling back to options)."""

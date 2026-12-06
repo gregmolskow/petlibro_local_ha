@@ -24,31 +24,28 @@ async def async_setup_entry(
     coordinator: PetlibroCoordinator = runtime_data["coordinator"]
     device = runtime_data["device"]
 
-    # Add pump switch for water fountain devices (PLWF116)
+    # Add switches for water fountain devices (PLWF116)
     if device.serial_number.upper().startswith("WF"):
         entities: list[SwitchEntity] = [
-            PetlibroPumpSwitch(coordinator, entry, device)
+            PetlibroPumpSwitch(coordinator, entry, device),
+            PetlibroMotionActivatedSwitch(coordinator, entry, device),
         ]
         async_add_entities(entities, update_before_add=True)
 
 
-class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
-    """Switch to control the water fountain pump or base device switch."""
+class _PetlibroFountainSwitchBase(CoordinatorEntity, SwitchEntity):
+    """Shared base class for PLWF116 water fountain switches."""
 
     _attr_has_entity_name = True
-    _attr_name = "Pump"
-    _attr_icon = "mdi:pump"
 
     def __init__(
         self,
         coordinator: PetlibroCoordinator,
-        entry: ConfigEntry,
-        device,
+        device: Any,
     ) -> None:
         """Initialize the switch entity."""
         super().__init__(coordinator)
         self._device = device
-        self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_pump"
 
     @property
     def device_info(self) -> dict[str, Any]:
@@ -61,18 +58,35 @@ class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
         }
 
     @property
-    def is_on(self) -> bool:
-        """Return true if the pump is on."""
-        if not self.coordinator.data:
-            return False
-        return self.coordinator.data.get("is_pump_running", False)
-
-    @property
     def available(self) -> bool:
         """Return True if entity is available."""
         if not self.coordinator.data:
             return False
         return self.coordinator.data.get("is_online", False)
+
+
+class PetlibroPumpSwitch(_PetlibroFountainSwitchBase):
+    """Switch to control the water fountain pump."""
+
+    _attr_name = "Pump"
+    _attr_icon = "mdi:pump"
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+        device: Any,
+    ) -> None:
+        """Initialize the pump switch entity."""
+        super().__init__(coordinator, device)
+        self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_pump"
+
+    @property
+    def is_on(self) -> bool:
+        """Return true if the pump is on."""
+        if not self.coordinator.data:
+            return False
+        return self.coordinator.data.get("is_pump_running", False)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -81,11 +95,14 @@ class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
             return {}
 
         return {
-            "water_level": self.coordinator.data.get("water_level", 0),
-            "filter_life": self.coordinator.data.get("filter_life", 0),
+            "water_level": self.coordinator.data.get("water_weight_percent", 0),
             "is_low_water": self.coordinator.data.get("is_low_water", False),
-            "needs_filter_change": self.coordinator.data.get(
-                "needs_filter_change", False
+            "needs_filter_replacement": self.coordinator.data.get(
+                "needs_filter_replacement", False
+            ),
+            "use_water_type": self.coordinator.data.get("use_water_type"),
+            "is_motion_activated": self.coordinator.data.get(
+                "is_motion_activated", False
             ),
         }
 
@@ -99,4 +116,42 @@ class PetlibroPumpSwitch(CoordinatorEntity, SwitchEntity):
         """Turn off the pump."""
         _LOGGER.info("Turning off pump")
         await self._device.stop_pump()
+        await self.coordinator.async_request_refresh()
+
+
+class PetlibroMotionActivatedSwitch(_PetlibroFountainSwitchBase):
+    """Switch to toggle motion-activated (Smart) vs continuous pump mode."""
+
+    _attr_name = "Motion Activated"
+    _attr_icon = "mdi:motion-sensor"
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+        device: Any,
+    ) -> None:
+        """Initialize the motion-activated switch entity."""
+        super().__init__(coordinator, device)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_motion_activated"
+        )
+
+    @property
+    def is_on(self) -> bool:
+        """Return true if fountain is in motion-activated (Smart) mode."""
+        if not self.coordinator.data:
+            return False
+        return self.coordinator.data.get("is_motion_activated", False)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable motion-activated (Smart) mode."""
+        _LOGGER.info("Enabling motion-activated pump mode")
+        await self._device.set_motion_activated(True)
+        await self.coordinator.async_request_refresh()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable motion-activated mode (switch to continuous flow)."""
+        _LOGGER.info("Disabling motion-activated pump mode (continuous)")
+        await self._device.set_motion_activated(False)
         await self.coordinator.async_request_refresh()
