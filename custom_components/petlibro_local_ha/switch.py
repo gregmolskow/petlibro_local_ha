@@ -69,7 +69,6 @@ class PetlibroPumpSwitch(_PetlibroFountainSwitchBase):
     """Switch to control the water fountain pump."""
 
     _attr_name = "Pump"
-    _attr_icon = "mdi:pump"
 
     def __init__(
         self,
@@ -80,6 +79,13 @@ class PetlibroPumpSwitch(_PetlibroFountainSwitchBase):
         """Initialize the pump switch entity."""
         super().__init__(coordinator, device)
         self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_pump"
+
+    @property
+    def icon(self) -> str:
+        """Return the icon for the pump switch."""
+        if self.is_on:
+            return "mdi:pump"
+        return "mdi:pump-off"
 
     @property
     def is_on(self) -> bool:
