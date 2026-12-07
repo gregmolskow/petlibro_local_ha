@@ -99,7 +99,6 @@ class PetlibroResetFilterButton(_PetlibroButtonBase):
     """Button to reset the water fountain filter status."""
 
     _attr_name = "Reset Filter"
-    _attr_icon = "mdi:filter-check"
 
     def __init__(
         self,
@@ -117,3 +116,8 @@ class PetlibroResetFilterButton(_PetlibroButtonBase):
         _LOGGER.info("Resetting filter status via button press")
         await self._device.reset_filter()
         await self.coordinator.async_request_refresh()
+
+    @property
+    def icon(self) -> str:
+        """Return the icon for the reset filter button."""
+        return "mdi:air-filter"
