@@ -533,6 +533,9 @@ class PLWF116WaterLevelSensor(CoordinatorEntity, SensorEntity):
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:information-outline"
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(
         self,
