@@ -82,10 +82,8 @@ class PetlibroPumpSwitch(_PetlibroFountainSwitchBase):
 
     @property
     def icon(self) -> str:
-        """Return the icon for the pump switch."""
-        if self.is_on:
-            return "mdi:pump"
-        return "mdi:pump-off"
+        """Return icon based on power source."""
+        return "mdi:pump" if self.is_on else "mdi:pump-off"
 
     @property
     def is_on(self) -> bool:
