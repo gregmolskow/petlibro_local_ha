@@ -270,53 +270,6 @@ class PLAF301RSSISensor(CoordinatorEntity, SensorEntity):
         }
 
 
-class PLAF301BatterySensor(CoordinatorEntity, SensorEntity):
-    """Sensor showing battery level."""
-
-    _attr_has_entity_name = True
-    _attr_name = "Battery"
-    _attr_device_class = SensorDeviceClass.BATTERY
-    _attr_native_unit_of_measurement = "%"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(
-        self,
-        coordinator: PetlibroCoordinator,
-        entry: ConfigEntry,
-    ) -> None:
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_battery"
-        self._feeder = coordinator.feeder
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return self.coordinator.last_update_success
-
-    @property
-    def native_value(self):
-        """Return the state of the sensor."""
-        if not self.coordinator.data:
-            return None
-        return self.coordinator.data.get("battery_level")
-
-    @property
-    def device_info(self) -> dict[str, Any]:
-        """Return device information for device registry."""
-        return {
-            "identifiers": {(DOMAIN, self._feeder.serial_number)},
-            "name": self._attr_name,
-            "manufacturer": self._feeder.manufacturer,
-            "model": self._feeder.model,
-            "sw_version": (
-                self._feeder._startup_info.softwareVersion
-                if self._feeder._startup_info.softwareVersion
-                else None
-            ),
-        }
-
-
 class PLAF301NextMealSensor(CoordinatorEntity, SensorEntity):
     """Sensor displaying the next scheduled meal timestamp and active schedules."""
 
@@ -647,7 +600,7 @@ class BatterySensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.BATTERY
     _attr_native_unit_of_measurement = PERCENTAGE
-    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_state_class = SensorStateClass.MEASUREMENT_ANGLE
 
     def __init__(
         self,
@@ -723,9 +676,9 @@ class PowerSourceSensor(CoordinatorEntity, SensorEntity):
         if not self.coordinator.data:
             return None
         return (
-            "battery"
+            "Battery"
             if self.coordinator.data.get("is_on_battery", False)
-            else "wall"
+            else "Wall"
         )
 
     @property
@@ -733,7 +686,7 @@ class PowerSourceSensor(CoordinatorEntity, SensorEntity):
         """Return icon based on power source."""
         return (
             "mdi:battery"
-            if self.native_value == "battery"
+            if self.native_value == "Battery"
             else "mdi:power-plug"
         )
 
