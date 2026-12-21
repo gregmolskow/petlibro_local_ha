@@ -13,8 +13,10 @@ from .plwf116_const import (
     DEFAULT_FILTER_DAYS,
     ERROR_FILTER_REPLACE,
     ERROR_LOW_WATER,
+    ERROR_LOW_WATER_WARNING,
     ERROR_NONE,
     LOW_WATER_THRESHOLD_PERCENT,
+    LOW_WATER_WARNING_THRESHOLD_PERCENT,
     POWER_TYPE_BATTERY,
     PUMP_OFF,
     PUMP_ON,
@@ -90,6 +92,11 @@ class PLWF116(PetlibroDeviceBase):
         )
 
     @property
+    def is_low_water_warning(self) -> bool:
+        """Check if water level is below the warning threshold."""
+        return self.water_weight_percent < LOW_WATER_WARNING_THRESHOLD_PERCENT
+
+    @property
     def is_pump_running(self) -> bool:
         """Check if the water pump is running (waterStopSwitch=0 means ON)."""
         return self._attr_state.waterStopSwitch == PUMP_ON
@@ -147,7 +154,7 @@ class PLWF116(PetlibroDeviceBase):
         """Get the current state of the device."""
         if self.is_low_water:
             return "error"
-        if self.needs_filter_replacement:
+        if self.is_low_water_warning or self.needs_filter_replacement:
             return "warning"
         if self.is_online:
             return "idle"
@@ -159,6 +166,8 @@ class PLWF116(PetlibroDeviceBase):
         """Get current error code."""
         if self.is_low_water:
             return ERROR_LOW_WATER
+        if self.is_low_water_warning:
+            return ERROR_LOW_WATER_WARNING
         if self.needs_filter_replacement:
             return ERROR_FILTER_REPLACE
         return ERROR_NONE
@@ -177,6 +186,7 @@ class PLWF116(PetlibroDeviceBase):
             "water_weight": self.water_weight,
             "is_water_detected": self.cat_detected,
             "is_low_water": self.is_low_water,
+            "is_low_water_warning": self.is_low_water_warning,
             "needs_filter_replacement": self.needs_filter_replacement,
             "filter_next_replacement_timestamp": self.filter_next_replacement_timestamp,
             "is_light_enabled": self.is_light_enabled,

@@ -92,24 +92,6 @@ class PetlibroPumpSwitch(_PetlibroFountainSwitchBase):
             return False
         return self.coordinator.data.get("is_pump_running", False)
 
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return extra state attributes."""
-        if not self.coordinator.data:
-            return {}
-
-        return {
-            "water_level": self.coordinator.data.get("water_weight_percent", 0),
-            "is_low_water": self.coordinator.data.get("is_low_water", False),
-            "needs_filter_replacement": self.coordinator.data.get(
-                "needs_filter_replacement", False
-            ),
-            "use_water_type": self.coordinator.data.get("use_water_type"),
-            "is_motion_activated": self.coordinator.data.get(
-                "is_motion_activated", False
-            ),
-        }
-
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the pump."""
         _LOGGER.info("Turning on pump")

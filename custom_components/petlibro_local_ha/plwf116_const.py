@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # Error codes
 ERROR_LOW_WATER = "low water"
+ERROR_LOW_WATER_WARNING = "low water warning"
 ERROR_FILTER_REPLACE = "replace filter"
 ERROR_UNKNOWN = "unknown"
 ERROR_NONE = "none"
@@ -13,12 +14,13 @@ PUMP_ON = 0
 PUMP_OFF = 1
 
 # Water flow modes (useWaterType on PLWF116)
-WATER_TYPE_SMART = 0
+WATER_TYPE_SMART = 2
 WATER_TYPE_INTERMITTENT = 1
-WATER_TYPE_CONTINUOUS = 2
+WATER_TYPE_CONTINUOUS = 0
 
-# Low water threshold percentage
+# Low water threshold percentages
 LOW_WATER_THRESHOLD_PERCENT = 20
+LOW_WATER_WARNING_THRESHOLD_PERCENT = 50
 
 # Power type values
 POWER_TYPE_BATTERY = 2

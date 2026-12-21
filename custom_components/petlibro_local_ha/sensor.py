@@ -15,6 +15,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .coordinator import PetlibroCoordinator
+from .plwf116_const import (
+    LOW_WATER_THRESHOLD_PERCENT,
+    LOW_WATER_WARNING_THRESHOLD_PERCENT,
+)
 from .shared_const import DOMAIN, TZ, utc_to_local_time
 
 DAY_NAMES = {
@@ -478,6 +482,8 @@ class PLWF116StatusSensor(CoordinatorEntity, SensorEntity):
             return "Offline"
         if self.coordinator.data.get("is_low_water", False):
             return "Empty"
+        if self.coordinator.data.get("is_low_water_warning", False):
+            return "Low Water"
         if self.coordinator.data.get("needs_filter_replacement", False):
             return "Replace Filter"
         return "Idle"
@@ -493,6 +499,7 @@ class PLWF116StatusSensor(CoordinatorEntity, SensorEntity):
             "Offline": "mdi:cloud-off-outline",
             "Replace Filter": "mdi:liquid-spot",
             "Empty": "mdi:bowl-outline",
+            "Low Water": "mdi:water-alert",
             "Idle": "mdi:bowl",
         }
         return icon_map.get(status, "mdi:information-outline")
@@ -505,6 +512,11 @@ class PLWF116StatusSensor(CoordinatorEntity, SensorEntity):
 
         return {
             "online": self.coordinator.data.get("is_online", False),
+            "is_low_water": self.coordinator.data.get("is_low_water", False),
+            "is_low_water_warning": self.coordinator.data.get(
+                "is_low_water_warning", False
+            ),
+            "error_code": self.coordinator.data.get("error_code", "none"),
         }
 
     @property
@@ -562,9 +574,11 @@ class PLWF116WaterLevelSensor(CoordinatorEntity, SensorEntity):
             return "mdi:help-circle-outline"
 
         status = self.native_value
-        if status > 20:
-            return "mdi:bowl"
-        return "mdi:bowl-outline"
+        if status < LOW_WATER_THRESHOLD_PERCENT:
+            return "mdi:bowl-outline"
+        if status < LOW_WATER_WARNING_THRESHOLD_PERCENT:
+            return "mdi:water-alert"
+        return "mdi:bowl"
 
     @property
     def extra_state_attributes(self):
