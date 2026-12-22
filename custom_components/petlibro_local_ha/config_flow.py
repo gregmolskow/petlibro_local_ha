@@ -583,8 +583,8 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
             data: dict[str, Any] = {
                 **self.config_entry.options,
                 "feeding_schedules": self.feeding_schedules,
-                "scan_interval": user_input.get(
-                    "scan_interval", DEFAULT_SCAN_INTERVAL
+                "scan_interval": int(
+                    user_input.get("scan_interval", DEFAULT_SCAN_INTERVAL)
                 ),
             }
             if self.device_type == "feeder":
@@ -611,7 +611,15 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
             vol.Optional(
                 "scan_interval",
                 default=current_scan_interval,
-            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=1,
+                    max=60,
+                    step=1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="minutes",
+                )
+            ),
         }
 
         if self.device_type == "feeder":

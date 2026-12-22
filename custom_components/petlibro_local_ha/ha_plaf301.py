@@ -12,6 +12,7 @@ from homeassistant.core import callback
 from .ha_petlibro_base import PetlibroDeviceBase
 from .plaf301_const import (
     DEFAULT_FOOD_CHECK_DAYS,
+    ERROR_CHECK_FOOD,
     ERROR_CLOGGED,
     ERROR_EMPTY,
     ERROR_NONE,
@@ -119,6 +120,8 @@ class PLAF301(PetlibroDeviceBase):
             return FeederState.ERROR
         if self.is_clogged:
             return FeederState.ERROR
+        if self.needs_food_check:
+            return FeederState.ERROR
         if self.is_dispensing:
             return FeederState.DISPENSING
         if self.is_door_open:
@@ -132,6 +135,8 @@ class PLAF301(PetlibroDeviceBase):
         """Get current error code."""
         if self.is_empty:
             return ERROR_EMPTY
+        if self.needs_food_check:
+            return ERROR_CHECK_FOOD
         if self.is_clogged:
             return ERROR_CLOGGED
         if self.current_state == FeederState.ERROR:
@@ -361,9 +366,7 @@ class PLAF301(PetlibroDeviceBase):
                     "Updated feeding schedule: %s", self._schedule.to_dict()
                 )
             else:
-                _LOGGER.warning(
-                    "Feeding plan response error code: %s", code
-                )
+                _LOGGER.warning("Feeding plan response error code: %s", code)
             if cmd == "DEVICE_FEEDING_PLAN_SERVICE":
                 self._schedule_response_received = True
             return True
@@ -498,7 +501,9 @@ class PLAF301(PetlibroDeviceBase):
         self._schedule.add_plan(tmp)
 
     @staticmethod
-    def _normalize_plans(plans: list[FoodPlan]) -> list[tuple[str, int, tuple[int, ...]]]:
+    def _normalize_plans(
+        plans: list[FoodPlan],
+    ) -> list[tuple[str, int, tuple[int, ...]]]:
         """Normalize a list of FoodPlan objects for comparison."""
         return sorted(
             (
@@ -538,9 +543,7 @@ class PLAF301(PetlibroDeviceBase):
             _LOGGER.warning("Timeout waiting for feeding schedule update")
             return False
 
-        _LOGGER.debug(
-            "Feeding schedule updated after %d attempts", attempts
-        )
+        _LOGGER.debug("Feeding schedule updated after %d attempts", attempts)
         return True
 
     async def update_feeding_plan_service(
@@ -557,9 +560,7 @@ class PLAF301(PetlibroDeviceBase):
         # Snapshot incoming plans first in case feeding_plan is self._schedule
         incoming_plans = list(feeding_plan.plans)
         self._schedule.plans = []
-        used_ids = {
-            p.planId for p in incoming_plans if p.planId is not None
-        }
+        used_ids = {p.planId for p in incoming_plans if p.planId is not None}
         next_id = 1
         for plan in incoming_plans:
             # Ensure plan has a unique positive ID

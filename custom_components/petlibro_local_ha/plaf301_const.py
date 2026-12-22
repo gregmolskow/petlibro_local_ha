@@ -33,10 +33,11 @@ class FeederState(Enum):
 
 
 # Error codes
-ERROR_EMPTY = "empty"
-ERROR_CLOGGED = "clogged"
-ERROR_UNKNOWN = "unknown"
-ERROR_NONE = "none"
+ERROR_EMPTY = "Empty"
+ERROR_CHECK_FOOD = "Check Food"
+ERROR_CLOGGED = "Clogged"
+ERROR_UNKNOWN = "Unknown"
+ERROR_NONE = "None"
 
 # Food check reminder defaults
 DEFAULT_FOOD_CHECK_DAYS = 14
