@@ -82,10 +82,12 @@
                 "title": "Other Settings",
                 "description": "Configure additional settings",
                 "data": {
-                    "scan_interval": "Scan Interval (minutes)"
+                    "scan_interval": "Scan Interval (minutes)",
+                    "food_check_interval_days": "Food Check Interval (days)"
                 },
                 "data_description": {
-                    "scan_interval": "How often to check the feeder status"
+                    "scan_interval": "How often to check the feeder status",
+                    "food_check_interval_days": "Number of days between food check reminders"
                 }
             }
         },

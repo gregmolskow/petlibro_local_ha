@@ -62,6 +62,7 @@ async def async_setup_entry(
         entities.extend([
             PLAF301StatusSensor(coordinator, entry),
             PLAF301NextMealSensor(coordinator, entry),
+            PLAF301FoodCheckSensor(coordinator, entry),
             PLAF301RSSISensor(coordinator, entry),
             BatterySensor(coordinator, entry),
             PowerSourceSensor(coordinator, entry),
@@ -114,6 +115,8 @@ class PLAF301StatusSensor(CoordinatorEntity, SensorEntity):
             return "Empty"
         if self.coordinator.data.get("is_clogged", False):
             return "Clogged"
+        if self.coordinator.data.get("needs_food_check", False):
+            return "Check Food"
         if self.coordinator.data.get("is_door_open", False):
             return "Door Open"
         return "Idle"
@@ -132,6 +135,7 @@ class PLAF301StatusSensor(CoordinatorEntity, SensorEntity):
             "Door Closing": "mdi:door-closed",
             "Empty": "mdi:alert-circle-outline",
             "Clogged": "mdi:alert-outline",
+            "Check Food": "mdi:calendar-alert",
             "Door Open": "mdi:door-open",
             "Idle": "mdi:check-circle-outline",
         }
@@ -151,6 +155,9 @@ class PLAF301StatusSensor(CoordinatorEntity, SensorEntity):
             "dispensing": self.coordinator.data.get("is_dispensing", False),
             "empty": self.coordinator.data.get("is_empty", False),
             "clogged": self.coordinator.data.get("is_clogged", False),
+            "needs_food_check": self.coordinator.data.get(
+                "needs_food_check", False
+            ),
         }
 
     @property
@@ -716,6 +723,92 @@ class PowerSourceSensor(CoordinatorEntity, SensorEntity):
         return {
             "battery_state": self.coordinator.data.get("battery_state", ""),
             "battery_level": self.coordinator.data.get("battery_level"),
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return if entity is available."""
+        return self.coordinator.last_update_success
+
+    @property
+    def device_info(self) -> dict[str, Any]:
+        """Return device information for device registry."""
+        return {
+            "identifiers": {(DOMAIN, self._feeder.serial_number)},
+            "name": self._feeder.name,
+            "manufacturer": self._feeder.manufacturer,
+            "model": self._feeder.model,
+            "sw_version": (
+                self._feeder._startup_info.softwareVersion
+                if self._feeder._startup_info.softwareVersion
+                else None
+            ),
+        }
+
+
+class PLAF301FoodCheckSensor(CoordinatorEntity, SensorEntity):
+    """Sensor showing when the next scheduled food check is due."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Next Food Check"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the food check sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_next_food_check"
+        )
+        self._feeder = coordinator.feeder
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the UTC datetime when the next food check is due."""
+        if not self.coordinator.data:
+            return None
+        ts = self.coordinator.data.get("next_food_check_timestamp")
+        if ts is None or ts <= 0:
+            return None
+        return datetime.fromtimestamp(ts, tz=UTC)
+
+    @property
+    def icon(self) -> str:
+        """Return alert icon when food check is due, clock icon otherwise."""
+        if (self.coordinator.data or {}).get("needs_food_check", False):
+            return "mdi:calendar-alert"
+        return "mdi:calendar-clock"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return additional food check status attributes."""
+        if not self.coordinator.data:
+            return {}
+
+        next_dt = self.native_value
+        days_remaining = (
+            max(0, round((next_dt - datetime.now(UTC)).total_seconds() / 86400))
+            if next_dt is not None
+            else None
+        )
+        last_reset_ts = self.coordinator.data.get("food_check_last_reset")
+        last_reset = (
+            datetime.fromtimestamp(last_reset_ts, tz=UTC).isoformat()
+            if last_reset_ts is not None and last_reset_ts > 0
+            else None
+        )
+        return {
+            "needs_food_check": self.coordinator.data.get(
+                "needs_food_check", False
+            ),
+            "days_remaining": days_remaining,
+            "interval_days": self.coordinator.data.get(
+                "food_check_interval_days"
+            ),
+            "last_reset": last_reset,
         }
 
     @property

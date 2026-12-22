@@ -11,10 +11,12 @@ from homeassistant.core import callback
 
 from .ha_petlibro_base import PetlibroDeviceBase
 from .plaf301_const import (
+    DEFAULT_FOOD_CHECK_DAYS,
     ERROR_CLOGGED,
     ERROR_EMPTY,
     ERROR_NONE,
     ERROR_UNKNOWN,
+    SECONDS_PER_DAY,
     FeederState,
 )
 from .plaf301_message_data import (
@@ -43,6 +45,8 @@ class PLAF301(PetlibroDeviceBase):
         hass: HomeAssistant,
         serial_number: str,
         name: str,
+        food_check_interval_days: int = DEFAULT_FOOD_CHECK_DAYS,
+        food_check_last_reset: float | None = None,
     ) -> None:
         """Initialize the feeder.
 
@@ -50,6 +54,8 @@ class PLAF301(PetlibroDeviceBase):
             hass: Home Assistant instance
             serial_number: Device serial number
             name: Friendly name for the device
+            food_check_interval_days: Days between food check reminders
+            food_check_last_reset: UTC epoch seconds of the last food check reset
         """
         super().__init__(hass, serial_number, name, MODEL_PLAF301)
 
@@ -58,6 +64,16 @@ class PLAF301(PetlibroDeviceBase):
         self._schedule: FEEDING_PLAN_SERVICE = FEEDING_PLAN_SERVICE()
         self._schedule_response_received: bool = False
         self._is_dispensing = False
+
+        # Food check reminder tracking
+        self._food_check_interval_days: int = max(
+            1, int(food_check_interval_days)
+        )
+        self._food_check_last_reset: float = (
+            float(food_check_last_reset)
+            if food_check_last_reset is not None
+            else time.time()
+        )
 
         # Door transition tracking
         self._door_is_opening = False
@@ -127,6 +143,29 @@ class PLAF301(PetlibroDeviceBase):
         """Get the current feeding schedule."""
         return self._schedule.to_dict()
 
+    @property
+    def food_check_interval_days(self) -> int:
+        """Get the number of days between food check reminders."""
+        return self._food_check_interval_days
+
+    @property
+    def food_check_last_reset(self) -> float:
+        """Get UTC epoch seconds of the last food check reset."""
+        return self._food_check_last_reset
+
+    @property
+    def next_food_check_timestamp(self) -> float:
+        """Get UTC epoch seconds when the next food check is due."""
+        return (
+            self._food_check_last_reset
+            + self._food_check_interval_days * SECONDS_PER_DAY
+        )
+
+    @property
+    def needs_food_check(self) -> bool:
+        """Check if a food check reminder is due."""
+        return time.time() >= self.next_food_check_timestamp
+
     # ==================== State Management ====================
 
     def get_state_dict(self) -> dict[str, Any]:
@@ -145,6 +184,10 @@ class PLAF301(PetlibroDeviceBase):
             "is_empty": self.is_empty,
             "is_clogged": self.is_clogged,
             "error_code": self.error_code,
+            "food_check_interval_days": self.food_check_interval_days,
+            "food_check_last_reset": self.food_check_last_reset,
+            "next_food_check_timestamp": self.next_food_check_timestamp,
+            "needs_food_check": self.needs_food_check,
             "rssi": self._heartbeat.rssi,
             "is_online": self.is_online,
             "last_seen": self.last_seen,
@@ -388,6 +431,36 @@ class PLAF301(PetlibroDeviceBase):
         msg = MANUAL_FEEDING_SERVICE()
         msg.grainNum = amount
         await self._publish_command(msg)
+
+    # ==================== Food Check Management ====================
+
+    def set_food_check_config(
+        self,
+        *,
+        interval_days: int | None = None,
+        last_reset: float | None = None,
+    ) -> None:
+        """Update food check reminder configuration in memory."""
+        if interval_days is not None:
+            self._food_check_interval_days = max(1, int(interval_days))
+        if last_reset is not None:
+            self._food_check_last_reset = float(last_reset)
+
+    async def reset_food_check(self) -> float:
+        """Reset the food check reminder timer to now.
+
+        Returns:
+            UTC epoch seconds of the new reset timestamp.
+        """
+        now_ts = time.time()
+        self._food_check_last_reset = now_ts
+        _LOGGER.info(
+            "Resetting food check timer on %s (next check in %d days)",
+            self._sn,
+            self._food_check_interval_days,
+        )
+        await self._notify_state_change()
+        return now_ts
 
     # ==================== Feeding Schedule Management ====================
 

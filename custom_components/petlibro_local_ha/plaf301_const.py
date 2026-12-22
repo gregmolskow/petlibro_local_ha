@@ -37,3 +37,7 @@ ERROR_EMPTY = "empty"
 ERROR_CLOGGED = "clogged"
 ERROR_UNKNOWN = "unknown"
 ERROR_NONE = "none"
+
+# Food check reminder defaults
+DEFAULT_FOOD_CHECK_DAYS = 14
+SECONDS_PER_DAY = 86_400

@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .plaf301_const import DEFAULT_FOOD_CHECK_DAYS
 from .schedule_helpers import (
     MAX_PORTIONS,
     MIN_PORTIONS,
@@ -565,6 +566,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
         return self.async_create_entry(
             title="",
             data={
+                **self.config_entry.options,
                 "feeding_schedules": self.feeding_schedules,
                 "scan_interval": self.config_entry.options.get(
                     "scan_interval", DEFAULT_SCAN_INTERVAL
@@ -576,16 +578,28 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
         self,
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
-        """Configure other settings like scan interval."""
+        """Configure other settings like scan interval and food check interval."""
         if user_input is not None:
+            data: dict[str, Any] = {
+                **self.config_entry.options,
+                "feeding_schedules": self.feeding_schedules,
+                "scan_interval": user_input.get(
+                    "scan_interval", DEFAULT_SCAN_INTERVAL
+                ),
+            }
+            if self.device_type == "feeder":
+                data["food_check_interval_days"] = int(
+                    user_input.get(
+                        "food_check_interval_days",
+                        self.config_entry.options.get(
+                            "food_check_interval_days",
+                            DEFAULT_FOOD_CHECK_DAYS,
+                        ),
+                    )
+                )
             return self.async_create_entry(
                 title="",
-                data={
-                    "feeding_schedules": self.feeding_schedules,
-                    "scan_interval": user_input.get(
-                        "scan_interval", DEFAULT_SCAN_INTERVAL
-                    ),
-                },
+                data=data,
             )
 
         current_scan_interval = self.config_entry.options.get(
@@ -593,14 +607,36 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
             DEFAULT_SCAN_INTERVAL,
         )
 
+        schema_dict: dict[Any, Any] = {
+            vol.Optional(
+                "scan_interval",
+                default=current_scan_interval,
+            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
+        }
+
+        if self.device_type == "feeder":
+            current_food_check_days = self.config_entry.options.get(
+                "food_check_interval_days",
+                DEFAULT_FOOD_CHECK_DAYS,
+            )
+            schema_dict[
+                vol.Optional(
+                    "food_check_interval_days",
+                    default=current_food_check_days,
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=1,
+                    max=365,
+                    step=1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="days",
+                )
+            )
+
         return self.async_show_form(
             step_id="other_settings",
-            data_schema=vol.Schema({
-                vol.Optional(
-                    "scan_interval",
-                    default=current_scan_interval,
-                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
-            }),
+            data_schema=vol.Schema(schema_dict),
             description_placeholders={
                 "info": "Configure polling interval (minutes between status updates)"
             },

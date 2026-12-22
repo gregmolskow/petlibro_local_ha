@@ -6,6 +6,7 @@ integration that connects to Petlibro devices via MQTT.
 
 from __future__ import annotations
 
+import time
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from .coordinator import PetlibroCoordinator
 from .ha_plaf301 import FEEDING_PLAN_SERVICE, PLAF301, FoodPlan
 from .ha_plwf116 import PLWF116
+from .plaf301_const import DEFAULT_FOOD_CHECK_DAYS
 from .schedule_helpers import (
     MAX_FEEDING_PLANS as MAX_FEEDING_PLANS,
 )
@@ -116,7 +118,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         # Create device instance based on type
         if device_type == "feeder":
-            device = PLAF301(hass, sn, name)
+            food_check_interval_days = int(
+                entry.options.get(
+                    "food_check_interval_days", DEFAULT_FOOD_CHECK_DAYS
+                )
+            )
+            food_check_last_reset = entry.options.get("food_check_last_reset")
+            if food_check_last_reset is None:
+                food_check_last_reset = time.time()
+                hass.config_entries.async_update_entry(
+                    entry,
+                    options={
+                        **entry.options,
+                        "food_check_interval_days": food_check_interval_days,
+                        "food_check_last_reset": food_check_last_reset,
+                    },
+                )
+            device = PLAF301(
+                hass,
+                sn,
+                name,
+                food_check_interval_days=food_check_interval_days,
+                food_check_last_reset=food_check_last_reset,
+            )
             platforms = FEEDER_PLATFORMS
         elif device_type == "fountain":
             device = PLWF116(hass, sn, name)
@@ -476,10 +500,29 @@ async def async_options_updated(
     coordinator: PetlibroCoordinator = runtime_data["coordinator"]
     device_type: str = runtime_data["device_type"]
 
-    # Only process feeding schedules for feeders
+    # Only process feeding schedules and food check settings for feeders
     if device_type != "feeder":
         _LOGGER.debug("Skipping schedule update for non-feeder device")
         return
+
+    # Sync food check reminder configuration if updated
+    new_interval = int(
+        entry.options.get("food_check_interval_days", DEFAULT_FOOD_CHECK_DAYS)
+    )
+    new_last_reset = entry.options.get("food_check_last_reset")
+    food_check_changed = (
+        coordinator.feeder.food_check_interval_days != new_interval
+        or (
+            new_last_reset is not None
+            and coordinator.feeder.food_check_last_reset
+            != float(new_last_reset)
+        )
+    )
+    if food_check_changed:
+        coordinator.feeder.set_food_check_config(
+            interval_days=new_interval,
+            last_reset=new_last_reset,
+        )
 
     # Get current schedules from device
     current_schedules = coordinator.feeder.feeding_schedule.get("plans", [])
@@ -488,6 +531,8 @@ async def async_options_updated(
     # Compare schedules - only update if different
     if _schedules_are_equal(current_schedules, new_schedules):
         _LOGGER.debug("Feeding schedules unchanged, skipping update")
+        if food_check_changed:
+            await coordinator.async_request_refresh()
         return
 
     feeding_plan = FEEDING_PLAN_SERVICE()
