@@ -74,7 +74,9 @@ class PLWF116(PetlibroDeviceBase):
     def water_weight_percent(self) -> int:
         """Get water level as percentage (0-100)."""
         return int(
-            np.min((self._water_cap_state.weight / FULL_LEVEL, 1.0)) * 100
+            np.ceil(
+                np.min((self._water_cap_state.weight / FULL_LEVEL, 1.0)) * 100
+            )
         )
 
     @property
