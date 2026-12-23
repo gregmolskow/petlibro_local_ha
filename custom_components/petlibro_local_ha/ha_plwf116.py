@@ -94,7 +94,7 @@ class PLWF116(PetlibroDeviceBase):
     @property
     def is_low_water_warning(self) -> bool:
         """Check if water level is below the warning threshold."""
-        return self.water_weight_percent < LOW_WATER_WARNING_THRESHOLD_PERCENT
+        return self.water_weight_percent <= LOW_WATER_WARNING_THRESHOLD_PERCENT
 
     @property
     def is_pump_running(self) -> bool:
