@@ -6,6 +6,7 @@ import json
 import time
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from homeassistant.core import callback
 
 from .ha_petlibro_base import PetlibroDeviceBase
@@ -15,6 +16,7 @@ from .plwf116_const import (
     ERROR_LOW_WATER,
     ERROR_LOW_WATER_WARNING,
     ERROR_NONE,
+    FULL_LEVEL,
     LOW_WATER_THRESHOLD,
     LOW_WATER_WARNING_THRESHOLD,
     POWER_TYPE_BATTERY,
@@ -71,7 +73,9 @@ class PLWF116(PetlibroDeviceBase):
     @property
     def water_weight_percent(self) -> int:
         """Get water level as percentage (0-100)."""
-        return self._water_cap_state.weightPercent
+        return int(
+            np.min((self._water_cap_state.weight / FULL_LEVEL, 1.0)) * 100
+        )
 
     @property
     def water_weight(self) -> int:
