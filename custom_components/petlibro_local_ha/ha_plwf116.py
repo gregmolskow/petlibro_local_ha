@@ -15,8 +15,8 @@ from .plwf116_const import (
     ERROR_LOW_WATER,
     ERROR_LOW_WATER_WARNING,
     ERROR_NONE,
-    LOW_WATER_THRESHOLD_PERCENT,
-    LOW_WATER_WARNING_THRESHOLD_PERCENT,
+    LOW_WATER_THRESHOLD,
+    LOW_WATER_WARNING_THRESHOLD,
     POWER_TYPE_BATTERY,
     PUMP_OFF,
     PUMP_ON,
@@ -87,14 +87,14 @@ class PLWF116(PetlibroDeviceBase):
     def is_low_water(self) -> bool:
         """Check if water level is low."""
         return (
-            self.water_weight_percent <= LOW_WATER_THRESHOLD_PERCENT
+            self.water_weight <= LOW_WATER_THRESHOLD
             or self._attr_state.lowWater == 1
         )
 
     @property
     def is_low_water_warning(self) -> bool:
         """Check if water level is below the warning threshold."""
-        return self.water_weight_percent <= LOW_WATER_WARNING_THRESHOLD_PERCENT
+        return self.water_weight <= LOW_WATER_WARNING_THRESHOLD
 
     @property
     def is_pump_running(self) -> bool:
