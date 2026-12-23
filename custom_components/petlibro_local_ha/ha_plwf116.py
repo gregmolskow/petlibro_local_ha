@@ -87,7 +87,7 @@ class PLWF116(PetlibroDeviceBase):
     def is_low_water(self) -> bool:
         """Check if water level is low."""
         return (
-            self.water_weight_percent < LOW_WATER_THRESHOLD_PERCENT
+            self.water_weight_percent <= LOW_WATER_THRESHOLD_PERCENT
             or self._attr_state.lowWater == 1
         )
 
