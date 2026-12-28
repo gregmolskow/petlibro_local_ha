@@ -40,7 +40,7 @@ class PetlibroDispenseButton(PetlibroCoordinatorEntityBase, ButtonEntity):  # py
         """Handle the button press."""
         LOGGER.info("Dispensing %s portion(s) via button press", self._portions)
         await self._device.dispense_food(self._portions)
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
 
 class PetlibroResetFoodCheckButton(PetlibroCoordinatorEntityBase, ButtonEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -74,4 +74,4 @@ class PetlibroResetFoodCheckButton(PetlibroCoordinatorEntityBase, ButtonEntity):
                 "food_check_last_reset": new_ts,
             },
         )
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())

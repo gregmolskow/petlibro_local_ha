@@ -32,7 +32,7 @@ class PetlibroResetFilterButton(PetlibroCoordinatorEntityBase, ButtonEntity):  #
         """Handle the button press to reset filter status."""
         LOGGER.info("Resetting filter status via button press")
         await self._device.reset_filter()
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
     @cached_property
     def icon(self) -> str:  # noqa: PLR6301

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -48,6 +49,12 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
             config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(minutes=scan_interval),
+            request_refresh_debouncer=Debouncer(
+                hass,
+                LOGGER,
+                cooldown=0.0,
+                immediate=True,
+            ),
         )
 
         self.feeder = device  # Keep this name for backward compatibility
@@ -64,9 +71,7 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
         This is called when MQTT messages arrive with state updates.
         """
         LOGGER.debug("State change detected, refreshing coordinator")
-        self._state_change = True
-        # Update coordinator data immediately without waiting for interval
-        await self.async_request_refresh()
+        self.async_set_updated_data(self.device.get_state_dict())
 
     async def _async_update_data(self) -> dict:
         """Fetch data from the device.
