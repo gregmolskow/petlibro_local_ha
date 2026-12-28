@@ -49,13 +49,13 @@ class PetlibroPumpSwitch(PetlibroCoordinatorEntityBase, SwitchEntity):  # pyrigh
         """Turn on the pump."""
         LOGGER.info("Turning on pump")
         await self._device.start_pump()
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off the pump."""
         LOGGER.info("Turning off pump")
         await self._device.stop_pump()
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
 
 class PetlibroMotionActivatedSwitch(  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -95,10 +95,10 @@ class PetlibroMotionActivatedSwitch(  # pyright: ignore[reportIncompatibleVariab
         """Enable motion-activated (Smart) mode."""
         LOGGER.info("Enabling motion-activated pump mode")
         await self._device.set_motion_activated(True)
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable motion-activated mode (switch to continuous flow)."""
         LOGGER.info("Disabling motion-activated pump mode (continuous)")
         await self._device.set_motion_activated(False)
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())

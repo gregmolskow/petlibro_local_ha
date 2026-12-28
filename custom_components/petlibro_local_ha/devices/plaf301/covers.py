@@ -32,11 +32,11 @@ class PLAF301CoverEntity(PetlibroCoverEntity):
         LOGGER.info("Opening barn door")
         await self._device.open_door()
         # Request immediate refresh to show opening state
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
 
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover (barn door)."""
         LOGGER.info("Closing barn door")
         await self._device.close_door()
         # Request immediate refresh to show closing state
-        await self.coordinator.async_request_refresh()
+        self.coordinator.async_set_updated_data(self._device.get_state_dict())
