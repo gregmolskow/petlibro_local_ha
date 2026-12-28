@@ -12,11 +12,6 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from petlibro_local_ha.devices.plwf116.plwf116_const import (
-    DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT,
-    DEFAULT_LOW_WATER_THRESHOLD_PERCENT,
-)
-
 from .devices.plaf301.plaf301_const import DEFAULT_FOOD_CHECK_DAYS
 from .devices.plaf301.schedule_helpers import (
     MAX_PORTIONS,
@@ -27,6 +22,10 @@ from .devices.plaf301.schedule_helpers import (
     validate_portions,
     validate_repeat_days,
     validate_time_string,
+)
+from .devices.plwf116.plwf116_const import (
+    DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT,
+    DEFAULT_LOW_WATER_THRESHOLD_PERCENT,
 )
 from .shared_const import (
     DEFAULT_SCAN_INTERVAL,

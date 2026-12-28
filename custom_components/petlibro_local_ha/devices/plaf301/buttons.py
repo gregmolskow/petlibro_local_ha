@@ -1,11 +1,12 @@
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plaf301.ha_plaf301 import PLAF301
-from petlibro_local_ha.devices.plbase.coordinator_entity import (
+
+from ...coordinator import PetlibroCoordinator
+from ...shared_const import LOGGER
+from ..plbase.coordinator_entity import (
     PetlibroCoordinatorEntityBase,
 )
-from petlibro_local_ha.shared_const import LOGGER
+from .ha_plaf301 import PLAF301
 
 
 class PetlibroDispenseButton(PetlibroCoordinatorEntityBase, ButtonEntity):  # pyright: ignore[reportIncompatibleVariableOverride]

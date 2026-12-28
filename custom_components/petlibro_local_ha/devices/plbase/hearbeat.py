@@ -7,11 +7,12 @@ from homeassistant.components.sensor import (
     SensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plbase.coordinator_entity import (
+
+from ...coordinator import PetlibroCoordinator
+from ...shared_const import TZ
+from .coordinator_entity import (
     PetlibroCoordinatorEntityBase,
 )
-from petlibro_local_ha.shared_const import TZ
 
 
 class PetlibroConnectivitySensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]

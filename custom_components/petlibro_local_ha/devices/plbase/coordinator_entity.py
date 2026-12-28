@@ -2,8 +2,9 @@ from functools import cached_property
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.shared_const import DOMAIN
+
+from ...coordinator import PetlibroCoordinator
+from ...shared_const import DOMAIN
 
 
 class PetlibroCoordinatorEntityBase(CoordinatorEntity):

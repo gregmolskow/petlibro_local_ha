@@ -10,11 +10,12 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plbase.coordinator_entity import (
+
+from ...coordinator import PetlibroCoordinator
+from ..plbase.coordinator_entity import (
     PetlibroCoordinatorEntityBase,
 )
-from petlibro_local_ha.devices.plwf116.ha_plwf116 import PLWF116
+from .ha_plwf116 import PLWF116
 
 
 class PLWF116StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]

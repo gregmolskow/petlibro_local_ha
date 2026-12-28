@@ -4,9 +4,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from petlibro_local_ha.devices.plaf301.covers import PLAF301CoverEntity
-
 from .coordinator import PetlibroCoordinator
+from .devices.plaf301.covers import PLAF301CoverEntity
 
 
 async def async_setup_entry(

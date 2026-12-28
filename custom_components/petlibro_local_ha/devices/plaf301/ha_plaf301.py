@@ -8,12 +8,12 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
-from petlibro_local_ha.devices.plbase.ha_petlibro_base import PetlibroDeviceBase
-from petlibro_local_ha.shared_const import (
+
+from ...shared_const import (
     LOGGER,
     MODEL_PLAF301,
 )
-
+from ..plbase.ha_petlibro_base import PetlibroDeviceBase
 from .plaf301_const import (
     DEFAULT_FOOD_CHECK_DAYS,
     ERROR_CHECK_FOOD,

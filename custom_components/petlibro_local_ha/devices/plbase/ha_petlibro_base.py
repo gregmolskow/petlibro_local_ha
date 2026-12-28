@@ -10,13 +10,14 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import mqtt
 from homeassistant.core import callback
-from petlibro_local_ha.message_data import (
+
+from ...message_data import (
     DEVICE_START_EVENT,
     HEARTBEAT,
     NTP,
     NTP_SYNC,
 )
-from petlibro_local_ha.shared_const import (
+from ...shared_const import (
     LOGGER,
     MANUFACTURER,
     TOPIC_DEVICE_CONTROL,

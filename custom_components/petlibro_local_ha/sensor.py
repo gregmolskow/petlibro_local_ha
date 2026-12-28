@@ -7,22 +7,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from petlibro_local_ha.devices.plaf301.sensors import (
+from .coordinator import PetlibroCoordinator
+from .devices.plaf301.sensors import (
     PLAF301FoodCheckSensor,
     PLAF301NextMealSensor,
     PLAF301StatusSensor,
 )
-from petlibro_local_ha.devices.plbase.battery import BatterySensor
-from petlibro_local_ha.devices.plbase.hearbeat import PetlibroConnectivitySensor
-from petlibro_local_ha.devices.plbase.power_source import PowerSourceSensor
-from petlibro_local_ha.devices.plbase.rssi import PetlibroRSSISensor
-from petlibro_local_ha.devices.plwf116.sensors import (
+from .devices.plbase.battery import BatterySensor
+from .devices.plbase.hearbeat import PetlibroConnectivitySensor
+from .devices.plbase.power_source import PowerSourceSensor
+from .devices.plbase.rssi import PetlibroRSSISensor
+from .devices.plwf116.sensors import (
     PLWF116FilterReplacementSensor,
     PLWF116StatusSensor,
     PLWF116WaterLevelSensor,
 )
-
-from .coordinator import PetlibroCoordinator
 
 
 async def async_setup_entry(

@@ -6,8 +6,9 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plbase.coordinator_entity import (
+
+from ...coordinator import PetlibroCoordinator
+from .coordinator_entity import (
     PetlibroCoordinatorEntityBase,
 )
 

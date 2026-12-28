@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plaf301.ha_plaf301 import PLAF301
-from petlibro_local_ha.devices.plbase.cover import PetlibroCoverEntity
-from petlibro_local_ha.shared_const import LOGGER
+from ...coordinator import PetlibroCoordinator
+from ...shared_const import LOGGER
+from ..plbase.cover import PetlibroCoverEntity
+from .ha_plaf301 import PLAF301
 
 
 class PLAF301CoverEntity(PetlibroCoverEntity):

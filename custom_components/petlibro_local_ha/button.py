@@ -5,12 +5,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plaf301.buttons import (
+from .coordinator import PetlibroCoordinator
+from .devices.plaf301.buttons import (
     PetlibroDispenseButton,
     PetlibroResetFoodCheckButton,
 )
-from petlibro_local_ha.devices.plwf116.buttons import (
+from .devices.plwf116.buttons import (
     PetlibroResetFilterButton,
 )
 

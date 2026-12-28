@@ -5,7 +5,8 @@ from homeassistant.components.cover import (
     CoverEntity,
     CoverEntityFeature,
 )
-from petlibro_local_ha.devices.plbase.coordinator_entity import (
+
+from .coordinator_entity import (
     PetlibroCoordinatorEntityBase,
 )
 

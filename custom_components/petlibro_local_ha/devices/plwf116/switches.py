@@ -4,9 +4,10 @@ from functools import cached_property
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plbase.switch import PetlibroSwitchBase
-from petlibro_local_ha.shared_const import LOGGER
+
+from ...coordinator import PetlibroCoordinator
+from ...shared_const import LOGGER
+from ..plbase.switch import PetlibroSwitchBase
 
 
 class PetlibroPumpSwitch(PetlibroSwitchBase):

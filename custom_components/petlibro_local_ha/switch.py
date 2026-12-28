@@ -7,8 +7,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from petlibro_local_ha.coordinator import PetlibroCoordinator
-from petlibro_local_ha.devices.plwf116.switches import (
+from .coordinator import PetlibroCoordinator
+from .devices.plwf116.switches import (
     PetlibroMotionActivatedSwitch,
     PetlibroPumpSwitch,
 )
