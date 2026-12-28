@@ -31,7 +31,7 @@ class PetlibroPumpSwitch(PetlibroCoordinatorEntityBase, SwitchEntity):  # pyrigh
     @property
     def _icon(self) -> str:
         """Return icon based on power source."""
-        return "mdi:pump" if self.is_on else "mdi:pump-off"
+        return "mdi:pump" if self._is_on else "mdi:pump-off"
 
     def _handle_coordinator_update(self) -> None:
         super()._handle_coordinator_update()
