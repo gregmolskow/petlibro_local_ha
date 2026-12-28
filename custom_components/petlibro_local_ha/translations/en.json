@@ -83,11 +83,15 @@
                 "description": "Configure additional settings",
                 "data": {
                     "scan_interval": "Scan Interval (minutes)",
-                    "food_check_interval_days": "Food Check Interval (days)"
+                    "food_check_interval_days": "Food Check Interval (days)",
+                    "empty_threshold": "Empty Water Threshold (percent)",
+                    "low_threshold": "Low Water Threshold (percent)"
                 },
                 "data_description": {
                     "scan_interval": "How often to check the feeder status",
-                    "food_check_interval_days": "Number of days between food check reminders"
+                    "food_check_interval_days": "Number of days between food check reminders",
+                    "empty_threshold": "Percentage at which water level is considered empty",
+                    "low_threshold": "Percentage at which water level is considered low"
                 }
             }
         },

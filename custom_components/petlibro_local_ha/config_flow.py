@@ -12,8 +12,13 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .plaf301_const import DEFAULT_FOOD_CHECK_DAYS
-from .schedule_helpers import (
+from petlibro_local_ha.devices.plwf116.plwf116_const import (
+    DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT,
+    DEFAULT_LOW_WATER_THRESHOLD_PERCENT,
+)
+
+from .devices.plaf301.plaf301_const import DEFAULT_FOOD_CHECK_DAYS
+from .devices.plaf301.schedule_helpers import (
     MAX_PORTIONS,
     MIN_PORTIONS,
     ScheduleValidationError,
@@ -24,9 +29,9 @@ from .schedule_helpers import (
     validate_time_string,
 )
 from .shared_const import (
-    _LOGGER,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    LOGGER,
     utc_to_local_time,
 )
 
@@ -92,7 +97,7 @@ def detect_device_type(serial_number: str) -> str:
     if sn_upper.startswith("WF"):
         return "fountain"
     # Default to feeder for backward compatibility
-    _LOGGER.warning(
+    LOGGER.warning(
         "Unknown serial number prefix for %s, defaulting to feeder",
         serial_number,
     )
@@ -142,7 +147,7 @@ class PetlibroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
                     if device_type_input == "auto":
                         device_type = detect_device_type(serial_number)
-                        _LOGGER.info(
+                        LOGGER.info(
                             "Auto-detected device type '%s' from serial number %s",
                             device_type,
                             serial_number,
@@ -170,7 +175,7 @@ class PetlibroConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
 
             except Exception:  # pylint: disable=broad-except
-                _LOGGER.exception("Unexpected error in config flow")
+                LOGGER.exception("Unexpected error in config flow")
                 errors["base"] = "unknown"
 
         # Build schema
@@ -264,7 +269,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
                         utc_time_str, repeat_days
                     )
                 except (ValueError, AttributeError) as err:
-                    _LOGGER.warning(
+                    LOGGER.warning(
                         "Error converting time %s: %s", utc_time_str, err
                     )
                     continue
@@ -278,9 +283,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
                     entry["planId"] = plan_id
                 self.feeding_schedules.append(entry)
         else:
-            for sched in self.config_entry.options.get(
-                "feeding_schedules", []
-            ):
+            for sched in self.config_entry.options.get("feeding_schedules", []):
                 self.feeding_schedules.append(dict(sched))
 
         self.feeding_schedules.sort(key=lambda x: x["time"])
@@ -427,7 +430,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
             if new_schedule is not None:
                 self.feeding_schedules.append(new_schedule)
                 self.feeding_schedules.sort(key=lambda x: x["time"])
-                _LOGGER.debug("Added schedule: %s", new_schedule)
+                LOGGER.debug("Added schedule: %s", new_schedule)
                 return await self.async_step_manage_schedules()
 
         return self.async_show_form(
@@ -488,9 +491,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
                 return await self.async_step_manage_schedules()
 
         current = self.feeding_schedules[self.edit_index]
-        current_days = [
-            str(d) for d in (current.get("repeatDay") or ALL_DAYS)
-        ]
+        current_days = [str(d) for d in (current.get("repeatDay") or ALL_DAYS)]
 
         return self.async_show_form(
             step_id="edit_schedule_form",
@@ -541,7 +542,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
             schedule_index = int(user_input["schedule_to_delete"])
             if 0 <= schedule_index < len(self.feeding_schedules):
                 deleted = self.feeding_schedules.pop(schedule_index)
-                _LOGGER.debug("Deleted schedule: %s", deleted)
+                LOGGER.debug("Deleted schedule: %s", deleted)
             return await self.async_step_manage_schedules()
 
         return self.async_show_form(
@@ -561,7 +562,7 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
         user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Finish schedule management and save options."""
-        _LOGGER.debug("Saving feeding schedules: %s", self.feeding_schedules)
+        LOGGER.debug("Saving feeding schedules: %s", self.feeding_schedules)
 
         return self.async_create_entry(
             title="",
@@ -639,6 +640,40 @@ class PetlibroOptionsFlowHandler(config_entries.OptionsFlow):
                     step=1,
                     mode=selector.NumberSelectorMode.BOX,
                     unit_of_measurement="days",
+                )
+            )
+
+        if self.device_type == "fountain":
+            schema_dict[
+                vol.Optional(
+                    "empty_threshold",
+                    default=self.config_entry.options.get(
+                        "empty_threshold", DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT
+                    ),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0,
+                    max=100,
+                    step=1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="percent",
+                )
+            )
+            schema_dict[
+                vol.Optional(
+                    "low_threshold",
+                    default=self.config_entry.options.get(
+                        "low_threshold", DEFAULT_LOW_WATER_THRESHOLD_PERCENT
+                    ),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0,
+                    max=100,
+                    step=1,
+                    mode=selector.NumberSelectorMode.BOX,
+                    unit_of_measurement="percent",
                 )
             )
 

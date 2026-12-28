@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from .message_data import MQTTMessage, PetlibroMessage
-from .shared_const import _LOGGER
+from ..plbase.message_data import MQTTMessage, PetlibroMessage
+from ..plbase.shared_const import LOGGER
 
 
 @dataclass
@@ -103,9 +103,7 @@ class FoodPlan(MQTTMessage):
     planId: int | None = None
     enableAudio: bool = False
     audioTimes: int = 0
-    repeatDay: list[int] = field(
-        default_factory=lambda: [1, 2, 3, 4, 5, 6, 7]
-    )
+    repeatDay: list[int] = field(default_factory=lambda: [1, 2, 3, 4, 5, 6, 7])
     syncTime: int = field(
         default_factory=lambda: int(
             datetime.now().astimezone().timestamp() * 1000
@@ -154,18 +152,18 @@ class FEEDING_PLAN_SERVICE(PetlibroMessage):
             ValueError: If plan has no planId
             IndexError: If planId is invalid
         """
-        _LOGGER.debug(f"Updating feeding plan: {plan.to_dict()}")
+        LOGGER.debug(f"Updating feeding plan: {plan.to_dict()}")
         # if plan.planId is None:
         #     msg = "Plan ID must be set for update"
         #     raise ValueError(msg)
 
         # Find and update the plan
         for i, existing_plan in enumerate(self.plans):
-            _LOGGER.debug(
+            LOGGER.debug(
                 f"checking existing {self.plans[i].to_dict()} \n  against {plan.to_dict()}\n"
             )
             if existing_plan.executionTime == plan.executionTime:
-                _LOGGER.debug(f"updating plan: {plan.to_dict()}\n")
+                LOGGER.debug(f"updating plan: {plan.to_dict()}\n")
                 self.plans[i].executionTime = str(plan.executionTime)
                 self.plans[i].grainNum = plan.grainNum
                 self.plans[i].enableAudio = plan.enableAudio
@@ -187,7 +185,7 @@ class FEEDING_PLAN_SERVICE(PetlibroMessage):
             Self with updated attributes
         """
         # Handle plans list specially
-        _LOGGER.debug(
+        LOGGER.debug(
             "Deserializing FEEDING_PLAN_SERVICE from payload: %s", payload
         )
         plans_data = payload.get("plans")

@@ -8,8 +8,12 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import callback
+from petlibro_local_ha.devices.plbase.ha_petlibro_base import PetlibroDeviceBase
+from petlibro_local_ha.shared_const import (
+    LOGGER,
+    MODEL_PLAF301,
+)
 
-from .ha_petlibro_base import PetlibroDeviceBase
 from .plaf301_const import (
     DEFAULT_FOOD_CHECK_DAYS,
     ERROR_CHECK_FOOD,
@@ -27,10 +31,6 @@ from .plaf301_message_data import (
     FEEDING_PLAN_SERVICE,
     MANUAL_FEEDING_SERVICE,
     FoodPlan,
-)
-from .shared_const import (
-    _LOGGER,
-    MODEL_PLAF301,
 )
 
 if TYPE_CHECKING:
@@ -116,11 +116,7 @@ class PLAF301(PetlibroDeviceBase):
     @property
     def current_state(self) -> FeederState:
         """Get the current state of the device."""
-        if self.is_empty:
-            return FeederState.ERROR
-        if self.is_clogged:
-            return FeederState.ERROR
-        if self.needs_food_check:
+        if self.is_empty | self.is_clogged | self.needs_food_check:
             return FeederState.ERROR
         if self.is_dispensing:
             return FeederState.DISPENSING
@@ -217,7 +213,7 @@ class PLAF301(PetlibroDeviceBase):
 
             if cmd == "ATTR_PUSH_EVENT":
                 self._current_state.from_mqtt_payload(payload)
-                _LOGGER.debug(
+                LOGGER.debug(
                     "Updated feeder attributes: barnDoor=%s, surplusGrain=%s, grainOutlet=%s",
                     self._current_state.barnDoorState,
                     self._current_state.surplusGrain,
@@ -226,7 +222,7 @@ class PLAF301(PetlibroDeviceBase):
 
             elif cmd == "DEVICE_START_EVENT":
                 self._startup_info.from_mqtt_payload(payload)
-                _LOGGER.info(
+                LOGGER.info(
                     "Feeder started: %s", self._startup_info.softwareVersion
                 )
 
@@ -236,7 +232,7 @@ class PLAF301(PetlibroDeviceBase):
             elif cmd == "GRAIN_OUTPUT_EVENT":
                 finished = payload.get("finished", True)
                 self._is_dispensing = not finished
-                _LOGGER.debug("Dispensing: %s", self._is_dispensing)
+                LOGGER.debug("Dispensing: %s", self._is_dispensing)
 
                 # Acknowledge grain output event on event/sub
                 ack_payload = {
@@ -251,7 +247,7 @@ class PLAF301(PetlibroDeviceBase):
                 )
 
             elif cmd == "GET_FEEDING_PLAN_EVENT":
-                _LOGGER.info(
+                LOGGER.info(
                     "Feeder requested feeding plans (GET_FEEDING_PLAN_EVENT)"
                 )
                 clean_plans = [
@@ -270,16 +266,16 @@ class PLAF301(PetlibroDeviceBase):
                 )
 
             else:
-                _LOGGER.warning("Unknown feeder event command: %s", cmd)
+                LOGGER.warning("Unknown feeder event command: %s", cmd)
                 update = False
 
             # Notify callback of state change
             if self._state_change_callback and update:
-                _LOGGER.debug("Updating values from feeder state change")
+                LOGGER.debug("Updating values from feeder state change")
                 self.hass.async_create_task(self._state_change_callback())
 
         except Exception as err:
-            _LOGGER.exception("Error handling feeder event message: %s", err)
+            LOGGER.exception("Error handling feeder event message: %s", err)
 
     # ==================== Event Handlers ====================
 
@@ -292,7 +288,7 @@ class PLAF301(PetlibroDeviceBase):
         door_state = payload.get("barnDoorState", False)
         trigger_type = payload.get("triggerType", "")
 
-        _LOGGER.debug(
+        LOGGER.debug(
             "Door event: state=%s, trigger=%s, current_state=%s",
             door_state,
             trigger_type,
@@ -314,12 +310,12 @@ class PLAF301(PetlibroDeviceBase):
                 # Door is opening
                 self._door_is_opening = True
                 self._door_is_closing = False
-                _LOGGER.debug("Door is opening")
+                LOGGER.debug("Door is opening")
             else:
                 # Door is closing
                 self._door_is_opening = False
                 self._door_is_closing = True
-                _LOGGER.debug("Door is closing")
+                LOGGER.debug("Door is closing")
 
             # Set a timer to clear the transition state after 5 seconds
             # (in case we don't get a final state update)
@@ -330,14 +326,14 @@ class PLAF301(PetlibroDeviceBase):
             # Door has reached its final position
             self._door_is_opening = False
             self._door_is_closing = False
-            _LOGGER.debug("Door reached final position")
+            LOGGER.debug("Door reached final position")
 
         self._current_state.barnDoorState = door_state
-        _LOGGER.debug("Door state changed: %s", door_state)
+        LOGGER.debug("Door state changed: %s", door_state)
 
     def _clear_door_transition(self) -> None:
         """Clear door transition flags (called by timer)."""
-        _LOGGER.debug("Clearing door transition state (timeout)")
+        LOGGER.debug("Clearing door transition state (timeout)")
         self._door_is_opening = False
         self._door_is_closing = False
         self._door_transition_timer = None
@@ -358,21 +354,21 @@ class PLAF301(PetlibroDeviceBase):
         Returns:
             bool: True if response was handled
         """
-        if cmd in ("DEVICE_FEEDING_PLAN_SERVICE", "FEEDING_PLAN_SERVICE"):
+        if cmd in {"DEVICE_FEEDING_PLAN_SERVICE", "FEEDING_PLAN_SERVICE"}:
             code = payload.get("code", 0)
             if code == 0:
                 self._schedule.from_mqtt_payload(payload)
-                _LOGGER.info(
+                LOGGER.info(
                     "Updated feeding schedule: %s", self._schedule.to_dict()
                 )
             else:
-                _LOGGER.warning("Feeding plan response error code: %s", code)
+                LOGGER.warning("Feeding plan response error code: %s", code)
             if cmd == "DEVICE_FEEDING_PLAN_SERVICE":
                 self._schedule_response_received = True
             return True
 
-        if cmd in ("MANUAL_FEEDING_SERVICE", "SWITCH_DOOR_SERVICE"):
-            _LOGGER.debug("%s ack received: code=%s", cmd, payload.get("code"))
+        if cmd in {"MANUAL_FEEDING_SERVICE", "SWITCH_DOOR_SERVICE"}:
+            LOGGER.debug("%s ack received: code=%s", cmd, payload.get("code"))
             return True
 
         return False
@@ -395,7 +391,7 @@ class PLAF301(PetlibroDeviceBase):
 
     async def open_door(self) -> None:
         """Open the barn door."""
-        _LOGGER.info("Opening barn door")
+        LOGGER.info("Opening barn door")
         self._door_is_opening = True
         self._door_is_closing = False
         await self._publish_command(ATTR_SET_SERVICE(coverOpen=True))
@@ -405,7 +401,7 @@ class PLAF301(PetlibroDeviceBase):
 
     async def close_door(self) -> None:
         """Close the barn door."""
-        _LOGGER.info("Closing barn door")
+        LOGGER.info("Closing barn door")
         self._door_is_closing = True
         self._door_is_opening = False
         await self._publish_command(ATTR_SET_SERVICE(coverOpen=False))
@@ -427,10 +423,10 @@ class PLAF301(PetlibroDeviceBase):
             amount: Number of portions to dispense (default: 1)
         """
         if amount < 1:
-            _LOGGER.warning("Invalid dispense amount: %s", amount)
+            LOGGER.warning("Invalid dispense amount: %s", amount)
             return
 
-        _LOGGER.info("Dispensing %s portion(s)", amount)
+        LOGGER.info("Dispensing %s portion(s)", amount)
         msg = MANUAL_FEEDING_SERVICE()
         msg.grainNum = amount
         await self._publish_command(msg)
@@ -457,7 +453,7 @@ class PLAF301(PetlibroDeviceBase):
         """
         now_ts = time.time()
         self._food_check_last_reset = now_ts
-        _LOGGER.info(
+        LOGGER.info(
             "Resetting food check timer on %s (next check in %d days)",
             self._sn,
             self._food_check_interval_days,
@@ -520,7 +516,7 @@ class PLAF301(PetlibroDeviceBase):
         Returns:
             True if a response was received from the device, False on timeout.
         """
-        _LOGGER.debug("Requesting feeding plan update")
+        LOGGER.debug("Requesting feeding plan update")
         self._schedule_response_received = False
         await self._publish_command(DEVICE_FEEDING_PLAN_SERVICE())
 
@@ -533,17 +529,17 @@ class PLAF301(PetlibroDeviceBase):
 
             # Retry command every 3 seconds
             if attempts % 10 == 0 and not self._schedule_response_received:
-                _LOGGER.debug(
+                LOGGER.debug(
                     "Retrying feeding schedule request (attempt %d)",
                     attempts // 10,
                 )
                 await self._publish_command(DEVICE_FEEDING_PLAN_SERVICE())
 
         if not self._schedule_response_received:
-            _LOGGER.warning("Timeout waiting for feeding schedule update")
+            LOGGER.warning("Timeout waiting for feeding schedule update")
             return False
 
-        _LOGGER.debug("Feeding schedule updated after %d attempts", attempts)
+        LOGGER.debug("Feeding schedule updated after %d attempts", attempts)
         return True
 
     async def update_feeding_plan_service(
@@ -554,7 +550,7 @@ class PLAF301(PetlibroDeviceBase):
         Args:
             feeding_plan: Feeding plan to set
         """
-        _LOGGER.debug(
+        LOGGER.debug(
             f"Setting feeding plan on device from {self._schedule.to_dict()}"
         )
         # Snapshot incoming plans first in case feeding_plan is self._schedule
@@ -569,7 +565,7 @@ class PLAF301(PetlibroDeviceBase):
                     next_id += 1
                 plan.planId = next_id
                 used_ids.add(next_id)
-            _LOGGER.debug(f"    adding plan: {plan.to_dict()}")
+            LOGGER.debug(f"    adding plan: {plan.to_dict()}")
             self._schedule.plans.append(plan)
 
         expected = self._normalize_plans(self._schedule.plans)
@@ -580,7 +576,7 @@ class PLAF301(PetlibroDeviceBase):
         # Read back what is saved in the feeder to verify the update succeeded
         await asyncio.sleep(0.5)
         if not await self.request_feeding_schedule():
-            _LOGGER.warning(
+            LOGGER.warning(
                 "Could not verify feeding plan update on %s: feeder did not respond",
                 self._sn,
             )
@@ -588,14 +584,14 @@ class PLAF301(PetlibroDeviceBase):
 
         actual = self._normalize_plans(self._schedule.plans)
         if actual != expected:
-            _LOGGER.warning(
+            LOGGER.warning(
                 "Feeding plan mismatch after update on %s: expected=%s, actual=%s",
                 self._sn,
                 expected,
                 actual,
             )
         else:
-            _LOGGER.info(
+            LOGGER.info(
                 "Verified feeding schedule on %s (%d plan(s) saved)",
                 self._sn,
                 len(actual),

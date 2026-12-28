@@ -16,13 +16,12 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 
 from .coordinator import PetlibroCoordinator
-from .ha_plaf301 import FEEDING_PLAN_SERVICE, PLAF301, FoodPlan
-from .ha_plwf116 import PLWF116
-from .plaf301_const import DEFAULT_FOOD_CHECK_DAYS
-from .schedule_helpers import (
+from .devices.plaf301.ha_plaf301 import FEEDING_PLAN_SERVICE, PLAF301, FoodPlan
+from .devices.plaf301.plaf301_const import DEFAULT_FOOD_CHECK_DAYS
+from .devices.plaf301.schedule_helpers import (
     MAX_FEEDING_PLANS as MAX_FEEDING_PLANS,
 )
-from .schedule_helpers import (
+from .devices.plaf301.schedule_helpers import (
     ScheduleValidationError,
     check_duplicate_schedule,
     check_max_schedules,
@@ -31,9 +30,10 @@ from .schedule_helpers import (
     validate_schedule_list,
     validate_time_string,
 )
+from .devices.plwf116.ha_plwf116 import PLWF116
 from .shared_const import (
-    _LOGGER,
     DOMAIN,
+    LOGGER,
     local_time_to_utc,
     utc_to_local_time,
 )
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
 
 # Platform mapping by device type
 FEEDER_PLATFORMS: list[Platform] = [
-    Platform.VACUUM,
     Platform.SENSOR,
     Platform.COVER,
     Platform.BUTTON,
@@ -74,7 +73,7 @@ def detect_device_type(serial_number: str) -> str:
     if sn_upper.startswith("WF"):
         return "fountain"
     # Default to feeder for backward compatibility
-    _LOGGER.warning(
+    LOGGER.warning(
         "Unknown serial number prefix for %s, defaulting to feeder",
         serial_number,
     )
@@ -98,14 +97,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     sn: str = config.get("petlibro_serial_number", "")
 
     if not sn:
-        _LOGGER.error("No serial number provided in config entry")
+        LOGGER.error("No serial number provided in config entry")
         return False
 
     # Auto-detect device type from serial number if not specified
-    device_type: str = config.get("petlibro_device_type")
+    device_type: str = config.get("petlibro_device_type")  # pyright: ignore[reportAssignmentType]
     if not device_type:
         device_type = detect_device_type(sn)
-        _LOGGER.info(
+        LOGGER.info(
             "Auto-detected device type '%s' from serial number %s",
             device_type,
             sn,
@@ -146,7 +145,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             device = PLWF116(hass, sn, name)
             platforms = FOUNTAIN_PLATFORMS
         else:
-            _LOGGER.error("Unknown device type: %s", device_type)
+            LOGGER.error("Unknown device type: %s", device_type)
             return False
 
         # Start MQTT subscriptions and get device info
@@ -172,7 +171,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Forward setup to appropriate platforms
         await hass.config_entries.async_forward_entry_setups(entry, platforms)
 
-        _LOGGER.info("Successfully set up Petlibro device: %s (%s)", name, sn)
+        LOGGER.info("Successfully set up Petlibro device: %s (%s)", name, sn)
 
         # Register domain-level services (only once, on the first entry)
         if not hass.services.has_service(DOMAIN, "set_feeding_schedule"):
@@ -181,7 +180,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return True
 
     except Exception as err:
-        _LOGGER.exception("Failed to set up Petlibro integration: %s", err)
+        LOGGER.exception("Failed to set up Petlibro integration: %s", err)
         raise ConfigEntryNotReady from err
 
 
@@ -277,7 +276,7 @@ async def _push_schedules_to_device(
         )
         feeding_plan.add_plan(food_plan)
 
-        _LOGGER.debug(
+        LOGGER.debug(
             "Service: plan %d  local=%s  utc=%s  portions=%d  days=%s",
             idx,
             time_str,
@@ -313,7 +312,7 @@ async def _handle_set_feeding_schedule(
     except ScheduleValidationError as exc:
         raise vol.Invalid(str(exc)) from exc
 
-    _LOGGER.info(
+    LOGGER.info(
         "Service set_feeding_schedule: pushing %d schedules to %s",
         len(validated),
         device_id,
@@ -351,7 +350,7 @@ async def _handle_add_feeding_schedule(
         "repeatDay": days,
     })
 
-    _LOGGER.info(
+    LOGGER.info(
         "Service add_feeding_schedule: adding %s (%d portions) to %s",
         time_str,
         portions,
@@ -376,14 +375,14 @@ async def _handle_remove_feeding_schedule(
     updated = [s for s in current if s["time"] != remove_time]
 
     if len(updated) == len(current):
-        _LOGGER.warning(
+        LOGGER.warning(
             "Service remove_feeding_schedule: no schedule at %s found",
             remove_time,
         )
         return
 
     removed_count = len(current) - len(updated)
-    _LOGGER.info(
+    LOGGER.info(
         "Service remove_feeding_schedule: removed %d schedule(s) at %s from %s",
         removed_count,
         remove_time,
@@ -399,7 +398,7 @@ async def _handle_sync_feeding_schedule(
     device_id: str = call.data["device_id"]
     feeder, config_entry = _get_feeder_for_device_id(hass, device_id)
 
-    _LOGGER.info(
+    LOGGER.info(
         "Service sync_feeding_schedule: requesting schedule from %s",
         device_id,
     )
@@ -426,7 +425,7 @@ def _register_services(hass: HomeAssistant) -> None:
     for name, handler in services:
         hass.services.async_register(DOMAIN, name, partial(handler, hass))
 
-    _LOGGER.debug("Registered petlibro_local_ha services")
+    LOGGER.debug("Registered petlibro_local_ha services")
 
 
 def _unregister_services(hass: HomeAssistant) -> None:
@@ -438,7 +437,7 @@ def _unregister_services(hass: HomeAssistant) -> None:
         "sync_feeding_schedule",
     ):
         hass.services.async_remove(DOMAIN, svc)
-    _LOGGER.debug("Unregistered petlibro_local_ha services")
+    LOGGER.debug("Unregistered petlibro_local_ha services")
 
 
 def _normalize_schedule_for_comparison(
@@ -502,7 +501,7 @@ async def async_options_updated(
 
     # Only process feeding schedules and food check settings for feeders
     if device_type != "feeder":
-        _LOGGER.debug("Skipping schedule update for non-feeder device")
+        LOGGER.debug("Skipping schedule update for non-feeder device")
         return
 
     # Sync food check reminder configuration if updated
@@ -530,18 +529,18 @@ async def async_options_updated(
 
     # Compare schedules - only update if different
     if _schedules_are_equal(current_schedules, new_schedules):
-        _LOGGER.debug("Feeding schedules unchanged, skipping update")
+        LOGGER.debug("Feeding schedules unchanged, skipping update")
         if food_check_changed:
             await coordinator.async_request_refresh()
         return
 
     feeding_plan = FEEDING_PLAN_SERVICE()
-    _LOGGER.debug("Processing %d feeding schedules", len(new_schedules))
+    LOGGER.debug("Processing %d feeding schedules", len(new_schedules))
 
     for idx, schedule in enumerate(new_schedules):
         # Validate schedule has required fields
         if "time" not in schedule or "portions" not in schedule:
-            _LOGGER.warning("Skipping invalid schedule %d: %s", idx, schedule)
+            LOGGER.warning("Skipping invalid schedule %d: %s", idx, schedule)
             continue
 
         time_str = schedule["time"]
@@ -550,7 +549,7 @@ async def async_options_updated(
 
         # Validate portions
         if portions is None or portions == 0:
-            _LOGGER.warning(
+            LOGGER.warning(
                 "Schedule %d has invalid portions (%s), defaulting to 1",
                 idx,
                 portions,
@@ -574,7 +573,7 @@ async def async_options_updated(
             )
             feeding_plan.add_plan(food_plan)
 
-            _LOGGER.debug(
+            LOGGER.debug(
                 "Added plan %d: local=%s, utc=%s, portions=%d, days=%s, planId=%s",
                 idx,
                 time_str,
@@ -585,12 +584,12 @@ async def async_options_updated(
             )
 
         except (ValueError, IndexError) as e:
-            _LOGGER.warning(
+            LOGGER.warning(
                 "Error processing schedule %d (%s): %s", idx, schedule, e
             )
             continue
 
-    _LOGGER.debug(
+    LOGGER.debug(
         "Updating feeding plan with %d schedules: %s",
         len(feeding_plan.plans),
         feeding_plan.to_dict(),
@@ -642,6 +641,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ):
             _unregister_services(hass)
 
-        _LOGGER.info("Successfully unloaded Petlibro integration")
+        LOGGER.info("Successfully unloaded Petlibro integration")
 
     return unload_ok

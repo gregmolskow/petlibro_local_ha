@@ -9,31 +9,30 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from homeassistant.core import callback
 
-from .ha_petlibro_base import PetlibroDeviceBase
+from ...shared_const import (
+    LOGGER,
+    MODEL_PLWF116,
+)
+from ..plbase.ha_petlibro_base import PetlibroDeviceBase
 from .plwf116_const import (
+    DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT,
     DEFAULT_FILTER_DAYS,
-    ERROR_FILTER_REPLACE,
-    ERROR_LOW_WATER,
-    ERROR_LOW_WATER_WARNING,
-    ERROR_NONE,
-    FULL_LEVEL,
-    LOW_WATER_THRESHOLD,
-    LOW_WATER_WARNING_THRESHOLD,
+    DEFAULT_LOW_WATER_THRESHOLD_PERCENT,
+    EMPTY_LEVEL,
+    NET_LEVEL,
     POWER_TYPE_BATTERY,
     PUMP_OFF,
     PUMP_ON,
     SECONDS_PER_DAY,
     WATER_TYPE_CONTINUOUS,
     WATER_TYPE_SMART,
+    PLF116ErrorCode,
+    PLWF116State,
 )
 from .plwf116_message_data import (
     ATTR_PUSH_EVENT,
     ATTR_SET_SERVICE,
     WATER_CAP_EVENT,
-)
-from .shared_const import (
-    _LOGGER,
-    MODEL_PLWF116,
 )
 
 if TYPE_CHECKING:
@@ -49,6 +48,8 @@ class PLWF116(PetlibroDeviceBase):
         hass: HomeAssistant,
         serial_number: str,
         name: str,
+        empty_threshold: int = DEFAULT_EMPTY_WATER_THRESHOLD_PERCENT,
+        low_threshold: int = DEFAULT_LOW_WATER_THRESHOLD_PERCENT,
     ) -> None:
         """Initialize the water fountain.
 
@@ -67,22 +68,31 @@ class PLWF116(PetlibroDeviceBase):
         self._pump_running = False
         self._light_on = False
         self._needs_filter_replacement = False
+        self._empty_threshold: int = empty_threshold
+        self._low_threshold: int = low_threshold
+
+    # ==================== Lifecycle Methods ====================
+
+    async def _device_specific_start(self) -> None:  # noqa: PLR6301
+        """Perform water fountain-specific initialization."""
+        LOGGER.debug("Water fountain initialization complete")
+        # Device will send ATTR_PUSH_EVENT and WATER_CAP_EVENT automatically
+
+    async def _device_specific_cleanup(self) -> None:
+        """Perform water fountain-specific cleanup."""
+        # No specific cleanup needed for water fountain
 
     # ==================== Water Fountain Properties ====================
 
     @property
     def water_weight_percent(self) -> int:
         """Get water level as percentage (0-100)."""
-        return int(
-            np.ceil(
-                np.min((self._water_cap_state.weight / FULL_LEVEL, 1.0)) * 100
-            )
-        )
+        return int(np.ceil(np.min((self.water_weight / NET_LEVEL, 1.0)) * 100))
 
     @property
     def water_weight(self) -> int:
         """Get absolute water weight."""
-        return self._water_cap_state.weight
+        return self._water_cap_state.weight - EMPTY_LEVEL
 
     @property
     def cat_detected(self) -> bool:
@@ -90,17 +100,14 @@ class PLWF116(PetlibroDeviceBase):
         return self._water_cap_state.radarDetected
 
     @property
-    def is_low_water(self) -> bool:
+    def is_empty(self) -> bool:
         """Check if water level is low."""
-        return (
-            self.water_weight <= LOW_WATER_THRESHOLD
-            or self._attr_state.lowWater == 1
-        )
+        return self.water_weight_percent <= self._empty_threshold
 
     @property
-    def is_low_water_warning(self) -> bool:
-        """Check if water level is below the warning threshold."""
-        return self.water_weight <= LOW_WATER_WARNING_THRESHOLD
+    def is_low(self) -> bool:
+        """Check if water level is empty."""
+        return self.water_weight_percent <= self._low_threshold
 
     @property
     def is_pump_running(self) -> bool:
@@ -152,31 +159,30 @@ class PLWF116(PetlibroDeviceBase):
         """Check if the fountain is currently running on battery power."""
         bstate = (self._attr_state.batteryState or "").upper()
         if bstate:
-            return bstate not in ("CHARGING", "CHARGED")
+            return bstate not in {"CHARGING", "CHARGED"}
         return self._attr_state.powerType == POWER_TYPE_BATTERY
 
     @property
     def current_state(self) -> str:
         """Get the current state of the device."""
-        if self.is_low_water:
-            return "error"
-        if self.is_low_water_warning or self.needs_filter_replacement:
-            return "warning"
+        if self.is_empty:
+            return PLWF116State.ERROR
+        if self.is_low or self.needs_filter_replacement:
+            return PLWF116State.WARNING
         if self.is_online:
-            return "idle"
-        # return WaterFountainState.UNKNOWN
-        return "TestState"  # Placeholder until states are defined
+            return PLWF116State.IDLE
+        return PLWF116State.UNKNOWN
 
     @property
     def error_code(self) -> str:
         """Get current error code."""
-        if self.is_low_water:
-            return ERROR_LOW_WATER
-        if self.is_low_water_warning:
-            return ERROR_LOW_WATER_WARNING
+        if self.is_empty:
+            return PLF116ErrorCode.EMPTY
+        if self.is_low:
+            return PLF116ErrorCode.LOW
         if self.needs_filter_replacement:
-            return ERROR_FILTER_REPLACE
-        return ERROR_NONE
+            return PLF116ErrorCode.FILTER_REPLACE
+        return PLF116ErrorCode.NONE
 
     # ==================== State Management ====================
 
@@ -191,8 +197,8 @@ class PLWF116(PetlibroDeviceBase):
             "water_weight_percent": self.water_weight_percent,
             "water_weight": self.water_weight,
             "is_water_detected": self.cat_detected,
-            "is_low_water": self.is_low_water,
-            "is_low_water_warning": self.is_low_water_warning,
+            "is_empty": self.is_empty,
+            "is_low": self.is_low,
             "needs_filter_replacement": self.needs_filter_replacement,
             "filter_next_replacement_timestamp": self.filter_next_replacement_timestamp,
             "is_light_enabled": self.is_light_enabled,
@@ -220,14 +226,14 @@ class PLWF116(PetlibroDeviceBase):
             msg: MQTT message received
         """
         try:
-            _LOGGER.debug(f"{msg=}")
+            LOGGER.debug(f"{msg=}")
             payload: dict = json.loads(msg.payload)
             cmd = payload.get("cmd")
             update: bool = True
 
             if cmd == "ATTR_PUSH_EVENT":
                 self._attr_state.from_mqtt_payload(payload)
-                _LOGGER.debug(
+                LOGGER.debug(
                     "Updated fountain attributes: light=%s, lowWater=%s, battery=%s%%, waterStopSwitch=%s, useWaterType=%s",
                     self._attr_state.lightSwitch,
                     self._attr_state.lowWater,
@@ -238,7 +244,7 @@ class PLWF116(PetlibroDeviceBase):
 
             elif cmd == "WATER_CAP_EVENT":
                 self._water_cap_state.from_mqtt_payload(payload)
-                _LOGGER.debug(
+                LOGGER.debug(
                     "Updated water capacity: weight=%s%% (%sg), radarDetected=%s, batch=%s/%s",
                     self._water_cap_state.weightPercent,
                     self._water_cap_state.weight,
@@ -249,21 +255,21 @@ class PLWF116(PetlibroDeviceBase):
 
             elif cmd == "DEVICE_START_EVENT":
                 self._startup_info.from_mqtt_payload(payload)
-                _LOGGER.info(
+                LOGGER.info(
                     "Fountain started: %s", self._startup_info.softwareVersion
                 )
 
             else:
-                _LOGGER.warning("Unknown fountain event command: %s", cmd)
+                LOGGER.warning("Unknown fountain event command: %s", cmd)
                 update = False
 
             # Notify callback of state change
             if self._state_change_callback and update:
-                _LOGGER.debug("Updating values from fountain state change")
+                LOGGER.debug("Updating values from fountain state change")
                 self.hass.async_create_task(self._state_change_callback())
 
         except Exception as err:
-            _LOGGER.exception("Error handling fountain event message: %s", err)
+            LOGGER.exception("Error handling fountain event message: %s", err)
 
     def _handle_device_specific_control_response(
         self, cmd: str, payload: dict
@@ -277,30 +283,19 @@ class PLWF116(PetlibroDeviceBase):
         Returns:
             bool: True if response was handled
         """
-        if cmd in ("ATTR_SET_SERVICE", "ATTR_GET_SERVICE"):
+        if cmd in {"ATTR_SET_SERVICE", "ATTR_GET_SERVICE"}:
             code = payload.get("code", 0)
             if code == 0:
                 self._attr_state.from_mqtt_payload(payload)
-                _LOGGER.debug("Fountain %s ack: %s", cmd, payload)
+                LOGGER.debug("Fountain %s ack: %s", cmd, payload)
                 if self._state_change_callback:
                     self.hass.async_create_task(self._state_change_callback())
             else:
-                _LOGGER.warning("Fountain %s error code: %s", cmd, code)
+                LOGGER.warning("Fountain %s error code: %s", cmd, code)
             return True
 
-        _LOGGER.debug("Fountain control response: %s - %s", cmd, payload)
+        LOGGER.debug("Fountain control response: %s - %s", cmd, payload)
         return False
-
-    # ==================== Lifecycle ====================
-
-    async def _device_specific_start(self) -> None:
-        """Perform water fountain-specific initialization."""
-        _LOGGER.debug("Water fountain initialization complete")
-        # Device will send ATTR_PUSH_EVENT and WATER_CAP_EVENT automatically
-
-    async def _device_specific_cleanup(self) -> None:
-        """Perform water fountain-specific cleanup."""
-        # No specific cleanup needed for water fountain
 
     # ==================== Water Fountain Commands ====================
 
@@ -313,14 +308,14 @@ class PLWF116(PetlibroDeviceBase):
 
     async def start_pump(self) -> None:
         """Turn on the water fountain pump."""
-        _LOGGER.info("Starting water fountain pump on %s", self._sn)
+        LOGGER.info("Starting water fountain pump on %s", self._sn)
         self._attr_state.waterStopSwitch = PUMP_ON
         await self._send_attr_set(waterStopSwitch=PUMP_ON)
         await self._notify_state_change()
 
     async def stop_pump(self) -> None:
         """Turn off the water fountain pump."""
-        _LOGGER.info("Stopping water fountain pump on %s", self._sn)
+        LOGGER.info("Stopping water fountain pump on %s", self._sn)
         self._attr_state.waterStopSwitch = PUMP_OFF
         await self._send_attr_set(waterStopSwitch=PUMP_OFF)
         await self._notify_state_change()
@@ -332,7 +327,7 @@ class PLWF116(PetlibroDeviceBase):
             enabled: True for Smart (motion-activated), False for Continuous flow.
         """
         water_type = WATER_TYPE_SMART if enabled else WATER_TYPE_CONTINUOUS
-        _LOGGER.info(
+        LOGGER.info(
             "Setting water fountain %s mode to %s (useWaterType=%d)",
             self._sn,
             "Smart (motion-activated)" if enabled else "Continuous",
@@ -349,7 +344,7 @@ class PLWF116(PetlibroDeviceBase):
             days: Number of days until the next filter replacement.
         """
         next_ts = int((time.time() + days * SECONDS_PER_DAY) * 1000)
-        _LOGGER.info(
+        LOGGER.info(
             "Resetting filter status on %s (next replacement in %d days)",
             self._sn,
             days,

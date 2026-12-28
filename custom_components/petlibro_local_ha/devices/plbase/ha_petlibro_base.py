@@ -10,15 +10,14 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components import mqtt
 from homeassistant.core import callback
-
-from .message_data import (
+from petlibro_local_ha.message_data import (
     DEVICE_START_EVENT,
     HEARTBEAT,
     NTP,
     NTP_SYNC,
 )
-from .shared_const import (
-    _LOGGER,
+from petlibro_local_ha.shared_const import (
+    LOGGER,
     MANUFACTURER,
     TOPIC_DEVICE_CONTROL,
     TOPIC_DEVICE_CONTROL_IN,
@@ -158,14 +157,14 @@ class PetlibroDeviceBase(ABC):
     async def _notify_state_change(self) -> None:
         """Notify callback of state change if set."""
         if self._state_change_callback:
-            _LOGGER.debug("Notifying state change callback")
+            LOGGER.debug("Notifying state change callback")
             await self._state_change_callback()
 
     # ==================== Lifecycle Methods ====================
 
     async def start(self) -> None:
         """Start the device handler and subscribe to MQTT topics."""
-        _LOGGER.info("Starting %s device: %s", self._model, self._sn)
+        LOGGER.info("Starting %s device: %s", self._model, self._sn)
 
         try:
             # Subscribe to event topic
@@ -201,17 +200,17 @@ class PetlibroDeviceBase(ABC):
             # Device-specific initialization
             await self._device_specific_start()
 
-            _LOGGER.info(
+            LOGGER.info(
                 "Successfully started %s device: %s", self._model, self._sn
             )
 
         except Exception as err:
-            _LOGGER.exception("Failed to start %s device: %s", self._model, err)
+            LOGGER.exception("Failed to start %s device: %s", self._model, err)
             raise
 
     async def cleanup(self) -> None:
         """Clean up resources."""
-        _LOGGER.info("Cleaning up %s device: %s", self._model, self._sn)
+        LOGGER.info("Cleaning up %s device: %s", self._model, self._sn)
 
         # Device-specific cleanup
         await self._device_specific_cleanup()
@@ -235,7 +234,7 @@ class PetlibroDeviceBase(ABC):
             self._last_heartbeat = payload.get("ts")
             self._last_heartbeat_time = time.time()
             self._heartbeat.from_mqtt_payload(payload)
-            _LOGGER.debug(
+            LOGGER.debug(
                 "Received heartbeat(%s): RSSI=%s",
                 self._heartbeat.ts,
                 self._heartbeat.rssi,
@@ -246,7 +245,7 @@ class PetlibroDeviceBase(ABC):
                 self.hass.async_create_task(self._state_change_callback())
 
         except Exception as err:
-            _LOGGER.exception("Error handling heartbeat message: %s", err)
+            LOGGER.exception("Error handling heartbeat message: %s", err)
 
     @callback
     def _handle_control_response(self, msg: MQTTMessage) -> None:
@@ -259,14 +258,14 @@ class PetlibroDeviceBase(ABC):
             payload: dict = json.loads(msg.payload)
             cmd = payload.get("cmd")
 
-            _LOGGER.info("Received control response: %s", payload)
+            LOGGER.info("Received control response: %s", payload)
 
             # Let subclass handle device-specific responses
             if not self._handle_device_specific_control_response(cmd, payload):
-                _LOGGER.warning("Unknown control response: %s", cmd)
+                LOGGER.warning("Unknown control response: %s", cmd)
 
         except Exception as err:
-            _LOGGER.exception("Error handling control response: %s", err)
+            LOGGER.exception("Error handling control response: %s", err)
 
     # ==================== MQTT Commands ====================
 
@@ -284,14 +283,14 @@ class PetlibroDeviceBase(ABC):
                 payload,
                 qos=1,
             )
-            _LOGGER.debug(
+            LOGGER.debug(
                 "Published command: %s to topic %s",
                 message.cmd,
                 self.control_topic,
             )
 
         except Exception as err:
-            _LOGGER.exception("Error publishing command: %s", err)
+            LOGGER.exception("Error publishing command: %s", err)
             raise
 
     async def _publish_event_reply(self, message: Any) -> None:
@@ -314,25 +313,25 @@ class PetlibroDeviceBase(ABC):
                 payload,
                 qos=1,
             )
-            _LOGGER.debug(
+            LOGGER.debug(
                 "Published event reply to topic %s: %s",
                 self.event_sub_topic,
                 payload,
             )
 
         except Exception as err:
-            _LOGGER.exception("Error publishing event reply: %s", err)
+            LOGGER.exception("Error publishing event reply: %s", err)
             raise
 
     async def sync_time(self) -> None:
         """Synchronize time with the device."""
-        _LOGGER.debug("Syncing time with device")
+        LOGGER.debug("Syncing time with device")
         await self._publish_command(NTP_SYNC())
         await asyncio.sleep(0.3)
 
     async def request_state_update(self) -> None:
         """Request current state from the device."""
-        _LOGGER.debug("Requesting state update")
+        LOGGER.debug("Requesting state update")
         tmp = self._heartbeat.ts
         await self._publish_command(NTP())
 
@@ -344,9 +343,9 @@ class PetlibroDeviceBase(ABC):
             attempts += 1
 
         if attempts >= max_attempts:
-            _LOGGER.warning("Timeout waiting for state update")
+            LOGGER.warning("Timeout waiting for state update")
         else:
-            _LOGGER.debug("State update done")
+            LOGGER.debug("State update done")
 
     # ==================== Abstract Methods ====================
 

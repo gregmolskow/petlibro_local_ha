@@ -23,9 +23,33 @@ MAX_MINUTE = 59
 MIN_DAY = 1
 MAX_DAY = 7
 
+DAY_NAMES = {
+    1: "Mon",
+    2: "Tue",
+    3: "Wed",
+    4: "Thu",
+    5: "Fri",
+    6: "Sat",
+    7: "Sun",
+}
+
 
 class ScheduleValidationError(Exception):
     """Raised when a schedule fails validation."""
+
+
+def format_repeat_days(repeat_days: list[int] | None) -> str:
+    """Format repeatDay list into a friendly string."""
+    if not repeat_days:
+        return "Daily"
+    sorted_days = sorted(set(repeat_days))
+    if sorted_days == [1, 2, 3, 4, 5, 6, 7]:
+        return "Daily"
+    if sorted_days == [1, 2, 3, 4, 5]:
+        return "Weekdays"
+    if sorted_days == [6, 7]:
+        return "Weekends"
+    return ", ".join(DAY_NAMES.get(d, str(d)) for d in sorted_days)
 
 
 def validate_time_string(time_str: str) -> str:

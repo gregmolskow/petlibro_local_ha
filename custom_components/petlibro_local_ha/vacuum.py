@@ -12,7 +12,7 @@ from homeassistant.components.vacuum import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .ha_plaf301 import PLAF301
+from .devices.plaf301.ha_plaf301 import PLAF301
 from .shared_const import _LOGGER, DOMAIN, TZ
 
 if TYPE_CHECKING:

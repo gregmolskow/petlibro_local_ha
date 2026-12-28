@@ -10,14 +10,14 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
-from .shared_const import _LOGGER, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .shared_const import DEFAULT_SCAN_INTERVAL, DOMAIN, LOGGER
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-    from .ha_plaf301 import PLAF301
-    from .ha_plwf116 import PLWF116
+    from .devices.plaf301.ha_plaf301 import PLAF301
+    from .devices.plwf116.ha_plwf116 import PLWF116
 
 
 class PetlibroCoordinator(DataUpdateCoordinator[dict]):
@@ -44,7 +44,7 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
 
         super().__init__(
             hass,
-            _LOGGER,
+            LOGGER,
             config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(minutes=scan_interval),
@@ -63,7 +63,7 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
 
         This is called when MQTT messages arrive with state updates.
         """
-        _LOGGER.debug("State change detected, refreshing coordinator")
+        LOGGER.debug("State change detected, refreshing coordinator")
         self._state_change = True
         # Update coordinator data immediately without waiting for interval
         await self.async_request_refresh()
@@ -78,18 +78,18 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
             UpdateFailed: If unable to fetch data
         """
         try:
-            _LOGGER.debug("State Change: %s", self._state_change)
+            LOGGER.debug("State Change: %s", self._state_change)
 
             # Check if device is online
             if not self.device.is_online:
-                _LOGGER.warning(
+                LOGGER.warning(
                     "Device appears offline - last heartbeat was %s seconds ago",
                     self.device.seconds_since_last_heartbeat,
                 )
 
             if not self._state_change:
                 # Request state update from device
-                _LOGGER.debug("Petlibro coordinator requesting state update")
+                LOGGER.debug("Petlibro coordinator requesting state update")
                 await self.device.request_state_update()
             else:
                 self._state_change = False
@@ -98,6 +98,6 @@ class PetlibroCoordinator(DataUpdateCoordinator[dict]):
             return self.device.get_state_dict()
 
         except Exception as err:
-            _LOGGER.exception("Error updating Petlibro device data")
+            LOGGER.exception("Error updating Petlibro device data")
             msg = f"Error communicating with device: {err}"
             raise UpdateFailed(msg) from err

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .message_data import PetlibroMessage
+from ...message_data import PetlibroMessage
 
 
 @dataclass
