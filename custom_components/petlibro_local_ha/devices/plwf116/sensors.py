@@ -89,6 +89,46 @@ class PLWF116StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrig
         }
 
 
+class PLWF116WaterLevelRawSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+    """Sensor showing current device status/state."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:information-outline"
+    _attr_device_class = SensorDeviceClass.WATER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: PetlibroCoordinator,
+        device: PLWF116,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_water_level_raw"
+        )
+        self._attr_name = (
+            f"{entry.data['petlibro_device_name']} Raw Water Level"
+        )
+        self._device: PLWF116 = device
+
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        self._attr_native_value = self._get_native_value
+        self._attr_icon = self._icon
+
+    @property
+    def _get_native_value(self) -> float:
+        """Return the state of the sensor."""
+        return self.coordinator.data.get("water_weight", -1)
+
+    @property
+    def _icon(self):
+        """Return icon based on state."""
+        return "mdi:help-circle-outline"
+
+
 class PLWF116WaterLevelSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     """Sensor showing current device status/state."""
 
