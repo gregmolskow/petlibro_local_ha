@@ -49,9 +49,9 @@ class PLWF116StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrig
         # Check various states in priority order
         if not self.coordinator.data.get("is_online", False):
             return "Offline"
-        if self.coordinator.data.get("is_low_water", False):
+        if self.coordinator.data.get("is_empty", False):
             return "Empty"
-        if self.coordinator.data.get("is_low_water_warning", False):
+        if self.coordinator.data.get("is_low", False):
             return "Low Water"
         if self.coordinator.data.get("needs_filter_replacement", False):
             return "Replace Filter"
@@ -81,10 +81,8 @@ class PLWF116StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrig
 
         return {
             "online": self.coordinator.data.get("is_online", False),
-            "is_low_water": self.coordinator.data.get("is_low_water", False),
-            "is_low_water_warning": self.coordinator.data.get(
-                "is_low_water_warning", False
-            ),
+            "is_empty": self.coordinator.data.get("is_empty", False),
+            "is_low": self.coordinator.data.get("is_low", False),
             "error_code": self.coordinator.data.get("error_code", "none"),
         }
 
