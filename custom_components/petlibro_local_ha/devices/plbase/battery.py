@@ -35,9 +35,9 @@ class BatterySensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyright: ig
         self._attr_name = "Battery Percentage"
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._get_native_value
         self._attr_extra_state_attributes = self._get_extra_state_attributes
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self) -> int | None:

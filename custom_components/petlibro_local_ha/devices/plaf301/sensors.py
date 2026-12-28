@@ -61,10 +61,10 @@ class PLAF301StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrig
         return "Idle"
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._current_state
         self._attr_icon = self._icon
         self._attr_extra_state_attributes = self._extra_state_attributes
+        super()._handle_coordinator_update()
 
     @property
     def _icon(self) -> str:
@@ -186,10 +186,10 @@ class PLAF301NextMealSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyr
         return min(candidates, key=lambda x: x[0])
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         next_dt, attrs = self._get_extra_state_attributes
         self._attr_native_value = next_dt
         self._attr_extra_state_attributes = attrs
+        super()._handle_coordinator_update()
 
     @property
     def _get_extra_state_attributes(  # noqa: PLR0914
@@ -288,11 +288,11 @@ class PLAF301FoodCheckSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # py
         self._feeder = coordinator.feeder
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         dt = self._get_native_value
-        self._attr_native_value = self._get_native_value
+        self._attr_native_value = dt
         self._attr_extra_state_attributes = self._get_extra_state_attributes(dt)
         self._attr_icon = self._icon
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self) -> datetime | None:

@@ -34,8 +34,8 @@ class PetlibroRSSISensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrigh
         self._device = coordinator.device
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._get_native_value
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self):

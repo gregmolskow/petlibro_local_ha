@@ -35,10 +35,10 @@ class PLWF116StatusSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # pyrig
         self._attr_name = f"{entry.data['petlibro_device_name']} Status"
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._get_native_value
         self._attr_extra_state_attributes = self._get_extra_state_attributes
         self._attr_icon = self._icon
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self):
@@ -114,9 +114,9 @@ class PLWF116WaterLevelRawSensor(PetlibroCoordinatorEntityBase, SensorEntity):  
         self._device: PLWF116 = device
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._get_native_value
         self._attr_icon = self._icon
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self) -> float:
@@ -153,10 +153,10 @@ class PLWF116WaterLevelSensor(PetlibroCoordinatorEntityBase, SensorEntity):  # p
         self._device: PLWF116 = device
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_native_value = self._get_native_value
         self._attr_extra_state_attributes = self._get_extra_state_attributes
         self._attr_icon = self._icon
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self) -> float:
@@ -211,10 +211,10 @@ class PLWF116FilterReplacementSensor(  # pyright: ignore[reportIncompatibleVaria
         )
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         dt = self._get_native_value
         self._attr_native_value = dt
         self._attr_extra_state_attributes = self._get_extra_state_attributes(dt)
+        super()._handle_coordinator_update()
 
     @property
     def _get_native_value(self) -> datetime | None:

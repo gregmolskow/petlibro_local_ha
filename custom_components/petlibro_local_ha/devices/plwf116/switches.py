@@ -34,9 +34,9 @@ class PetlibroPumpSwitch(PetlibroCoordinatorEntityBase, SwitchEntity):  # pyrigh
         return "mdi:pump" if self._is_on else "mdi:pump-off"
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_is_on = self._is_on
         self._attr_icon = self._icon
+        super()._handle_coordinator_update()
 
     @property
     def _is_on(self) -> bool:
@@ -81,8 +81,8 @@ class PetlibroMotionActivatedSwitch(  # pyright: ignore[reportIncompatibleVariab
         )
 
     def _handle_coordinator_update(self) -> None:
-        super()._handle_coordinator_update()
         self._attr_is_on = self._is_on
+        super()._handle_coordinator_update()
 
     @property
     def _is_on(self) -> bool:
