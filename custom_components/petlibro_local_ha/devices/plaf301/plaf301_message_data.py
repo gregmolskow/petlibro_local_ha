@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..plbase.message_data import MQTTMessage, PetlibroMessage
-from ..plbase.shared_const import LOGGER
+from ...message_data import MQTTMessage, PetlibroMessage
+from ...shared_const import LOGGER
 
 
 @dataclass
