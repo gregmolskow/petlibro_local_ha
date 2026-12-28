@@ -1,13 +1,16 @@
+from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import cached_property
 
 from ...coordinator import PetlibroCoordinator
 from ...shared_const import LOGGER
-from ..plbase.button import PetlibroButtonBase
+from ..plbase.coordinator_entity import (
+    PetlibroCoordinatorEntityBase,
+)
 from .ha_plwf116 import PLWF116
 
 
-class PetlibroResetFilterButton(PetlibroButtonBase):
+class PetlibroResetFilterButton(PetlibroCoordinatorEntityBase, ButtonEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     """Button to reset the water fountain filter status."""
 
     _attr_name = "Reset Filter"
