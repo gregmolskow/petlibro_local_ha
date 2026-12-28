@@ -35,6 +35,11 @@ class PetlibroCoordinatorEntityBase(CoordinatorEntity):
             ),
         )
 
+    async def async_added_to_hass(self) -> None:
+        """Populate initial state from coordinator data when added to hass."""
+        await super().async_added_to_hass()
+        self._handle_coordinator_update()
+
     def _update_base_states(self) -> None:
         """Update the base states of the entity."""
         data = self.coordinator.data or {}
