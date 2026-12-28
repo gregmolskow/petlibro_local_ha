@@ -18,10 +18,14 @@ class PLAF301CoverEntity(PetlibroCoverEntity):
         self,
         coordinator: PetlibroCoordinator,
         device: PLAF301,
+        entry: Any,
     ) -> None:
         """Initialize the cover entity."""
         super().__init__(coordinator)
         self._device = device
+        self._attr_unique_id = (
+            f"{entry.data['petlibro_serial_number']}_food_cover"
+        )
 
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover (barn door)."""

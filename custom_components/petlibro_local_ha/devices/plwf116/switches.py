@@ -1,16 +1,18 @@
 from __future__ import annotations
 
-from functools import cached_property
 from typing import Any
 
+from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 
 from ...coordinator import PetlibroCoordinator
 from ...shared_const import LOGGER
-from ..plbase.switch import PetlibroSwitchBase
+from ..plbase.coordinator_entity import (
+    PetlibroCoordinatorEntityBase,
+)
 
 
-class PetlibroPumpSwitch(PetlibroSwitchBase):
+class PetlibroPumpSwitch(PetlibroCoordinatorEntityBase, SwitchEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
     """Switch to control the water fountain pump."""
 
     _attr_name = "Pump"
@@ -26,13 +28,18 @@ class PetlibroPumpSwitch(PetlibroSwitchBase):
         self._device = device
         self._attr_unique_id = f"{entry.data['petlibro_serial_number']}_pump"
 
-    @cached_property
-    def icon(self) -> str:
+    @property
+    def _icon(self) -> str:
         """Return icon based on power source."""
         return "mdi:pump" if self.is_on else "mdi:pump-off"
 
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        self._attr_is_on = self._is_on
+        self._attr_icon = self._icon
+
     @property
-    def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def _is_on(self) -> bool:
         """Return true if the pump is on."""
         if not self.coordinator.data:
             return False
@@ -51,7 +58,10 @@ class PetlibroPumpSwitch(PetlibroSwitchBase):
         await self.coordinator.async_request_refresh()
 
 
-class PetlibroMotionActivatedSwitch(PetlibroSwitchBase):
+class PetlibroMotionActivatedSwitch(  # pyright: ignore[reportIncompatibleVariableOverride]
+    PetlibroCoordinatorEntityBase,
+    SwitchEntity,
+):
     """Switch to toggle motion-activated (Smart) vs continuous pump mode."""
 
     _attr_name = "Motion Activated"
@@ -70,8 +80,12 @@ class PetlibroMotionActivatedSwitch(PetlibroSwitchBase):
             f"{entry.data['petlibro_serial_number']}_motion_activated"
         )
 
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        self._attr_is_on = self._is_on
+
     @property
-    def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def _is_on(self) -> bool:
         """Return true if fountain is in motion-activated (Smart) mode."""
         if not self.coordinator.data:
             return False

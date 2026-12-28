@@ -19,6 +19,6 @@ async def async_setup_entry(
     device = runtime_data["device"]
 
     async_add_entities(
-        [PLAF301CoverEntity(coordinator, device)],
+        [PLAF301CoverEntity(coordinator, device, entry)],
         update_before_add=True,
     )
