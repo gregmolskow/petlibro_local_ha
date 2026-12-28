@@ -20,6 +20,7 @@ from .devices.plbase.rssi import PetlibroRSSISensor
 from .devices.plwf116.sensors import (
     PLWF116FilterReplacementSensor,
     PLWF116StatusSensor,
+    PLWF116WaterLevelRawSensor,
     PLWF116WaterLevelSensor,
 )
 
@@ -51,6 +52,7 @@ async def async_setup_entry(
         entities.extend([
             PLWF116StatusSensor(coordinator, entry),
             PLWF116WaterLevelSensor(coordinator, device, entry),
+            PLWF116WaterLevelRawSensor(coordinator, device, entry),
             BatterySensor(coordinator, entry),
             PowerSourceSensor(coordinator, entry),
             PetlibroRSSISensor(coordinator, entry),
